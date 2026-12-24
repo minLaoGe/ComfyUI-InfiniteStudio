@@ -1,0 +1,6 @@
+{
+  "z_image_turbo_bf16.safetensors": "images/z_image_turbo_bf16.safetensors",
+  "qwen_3_4b.safetensors": "encoders/qwen_3_4b.safetensors",
+  "ae.safetensors": "images/ae.safetensors",
+  "rife_v4.26.safetensors": "rife/rife_v4.26.safetensors"
+}

@@ -1,0 +1,101 @@
+# ComfyUI-InfiniteStudio · 无限画布
+
+在 ComfyUI 里把角色、场景、提示词和镜头放在同一张画布上。拖线复用参考图和公共提示词，逐镜头控制生成，再按顺序合并视频。随时可返回原生工作流。
+
+**[复制 Agent 适配提示词](docs/AGENT-PROMPTS.md)** · [使用手册](使用说明.md) · [本机配置示例](models.example.json) · [GPL-3.0](LICENSE)
+
+![四图双镜头模板，两个场景和两个角色通过七条线连接到两个镜头](docs/canvas.png)
+
+## 快速安装
+
+进入**当前实例实际使用的** `ComfyUI/custom_nodes` 文件夹，执行以下命令。
+
+```sh
+git clone https://github.com/minLaoGe/ComfyUI-InfiniteStudio.git
+```
+
+也可以下载 [ZIP](https://github.com/minLaoGe/ComfyUI-InfiniteStudio/archive/refs/heads/main.zip)，解压后将文件夹改名为 `ComfyUI-InfiniteStudio`。确认 `custom_nodes/ComfyUI-InfiniteStudio/__init__.py` 存在，中间没有多嵌套一层。
+
+1. 等当前任务完成，重启 ComfyUI，强制刷新浏览器。无需把文件复制到前端安装目录。
+2. 打开 [本机无限画布](http://127.0.0.1:8188/?infinite=1)，自定义端口请相应替换。也可从顶栏或原生画布的右键菜单进入。
+3. 点「四图双镜头」。这会新建独立画布，放入四个图位，连好两个镜头共七条线。空图位不会提交任务。点击图位添加素材，选中镜头编辑参数。
+4. 在生成前检查下拉框里的模型版本。当前配方按用户操作提交到本机 ComfyUI 队列。`Ctrl + Enter` 也是生成快捷键。
+
+**让 Agent 帮你装**　把下面这段直接发给有本机权限的助手。详细版本包含安装、新模型适配和无渲染建板三套指令。
+
+```text
+请读取 https://github.com/minLaoGe/ComfyUI-InfiniteStudio/blob/main/docs/AGENT-PROMPTS.md，执行第 1 节，安装并适配我本机现有的 ComfyUI。优先使用已配置的 MCP。检查本机模型和节点，用静态检查验证，保留我的画布和队列。不下载模型，不提交生成或合成任务。最后给我入口地址、可选配方、缺项和回滚方法。
+```
+
+## 功能和依赖
+
+画布本身可用于排版、便签、连线和多画布保存。内置生成配方针对 **Z-Image Turbo 与 MiniMax H3**。仓库只包含插件代码、文档和测试，模型与第三方节点需要自行准备。可按需启用其中一部分。
+
+| 功能 | 需要准备 |
+| --- | --- |
+| 拖线、公共前缀、@ 引用、整理、画布存档 | 带 `comfy_api.latest`、视频 API、用户数据接口的近期 ComfyUI。浏览器建议用新版 Chrome 或 Edge |
+| 素材库 | ComfyUI Assets 接口。若当前版本默认关闭，可检查启动参数 `--enable-assets`。本地文件也能直接拖入 |
+| 文生图、图生图 | Z-Image Turbo、匹配的 Qwen 编码器、AE 和 `lumina2` 支持 |
+| 角色四视角 | 图片配方及 [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) 的 `ColorToMask`、`GrowMaskWithBlur` |
+| 文生视频、首尾帧、多参考图、H3 原声 | 支持 MiniMax H3 的 ComfyUI、匹配的主模型与编码器、视频和音频 VAE，以及 KJNodes 的取帧、锐化等节点 |
+| H3 融合 INT8 | 额外需要 `H3SLAAttention`、`MiniMaxChunkFeedForward` 和匹配的计算后端。Ref2VA BF16 分支不使用 SLA |
+| 30 / 48 / 60 fps | H3 基于 24 fps 生成，按需使用 `FrameInterpolationModelLoader`、`FrameInterpolate` 和 `rife_v4.26.safetensors` 补帧，再精确取帧 |
+| 长镜头和合并 | 单镜头 1–30 秒，超过 15 秒分段。`InfiniteStudioSegment` 随插件注册，另需 `ConcatenateVideo`、`SaveVideo` 等节点及兼容的编码环境 |
+
+四视角默认将面部特写、正面、侧面和背面拼为 3840×1600。侧面与背面独立采样，服饰等细节可能有差异。8K 选项是两倍放大。其他版式如 16:9 带道具细节条需自定义工作流。
+
+角色音色库可复用用户自己的录音。独立 Qwen 语音后端不随仓库发布，未检测到对应节点时隐藏该入口。H3 原声音轨不依赖它。请只使用有权使用的肖像、声音和素材。
+
+## 适配自己的 ComfyUI
+
+在插件根目录执行下列**可选**命令。工具使用 Node.js 22+，无需安装 npm 依赖。插件日常运行不需要 Node.js。
+
+```sh
+node tools/check.mjs --help
+node tools/check.mjs http://127.0.0.1:8188
+node tools/check.mjs http://127.0.0.1:8188 image-bf16 sheet-bf16 ref60-pruned_bf16
+```
+
+检查器仅请求回环地址的 `/api/extensions` 和 `/api/object_info`，在内存中构建示例图，核对节点、必填输入、部分枚举及加载器菜单。它不提交任务，不读取个人画布。退出码 0 表示所选项通过，1 表示存在缺项，2 表示地址、配置或连接错误。默认检查所有预设，只运行你要用的子集也可以。
+
+| 检查项前缀 | 内容 | 可选后缀 |
+| --- | --- | --- |
+| `image-` / `redraw-` / `sheet-` | 文生图、图生图、四视角 | `int8`、`bf16` |
+| `video-` / `frames-` | 文生视频、首尾帧 | `int8`、`pruned_bf16`、`bf16` |
+| `ref60-` / `long-` | 60 fps 多参考图、分段续接 | 同上 |
+| `join` | 视频合一 | 不加后缀 |
+
+### 文件放在子目录或改过名
+
+提交前，画布优先匹配加载器中的完整文件名，再查唯一同名文件。同名冲突或改名时，在插件目录创建 `web/models.local.json`，仅写需要覆盖的项目。例如本机 AE 已重命名且确认为同一权重时可写成下面这样。
+
+```json
+{
+  "ae.safetensors": "zimage/my_ae.safetensors"
+}
+```
+
+左边取自 [内置配方](web/recipes.mjs)，右边填写 ComfyUI 加载器实际列出的相对路径。可使用正斜杠。重新运行检查后刷新页面。该文件由前端读取，已被 Git 忽略，**不要写入密钥或绝对路径**。缺少文件、重名不明确或配置无效时，相应的生成请求会停止。
+
+要接入 SDXL、FLUX、Wan 等其他架构，请先准备该架构能跑通的 API 格式工作流，按 [新增模型架构指令](docs/AGENT-PROMPTS.md) 适配构图、输出处理和测试。改文件名不能改变模型架构。
+
+## 数据与安全
+
+- 面向可信的单人本机实例。队列排序、清理和分段检查接口限本机访问。请勿直接向公网开放 ComfyUI。不同用户或实例共享素材目录时，避免使用清理功能。
+- 默认存档位于 `user/default/InfiniteStudio/boards.json`，媒体位于 `input/InfiniteStudio`、`output/InfiniteStudio`。备份布局 JSON 不含媒体。升级前请单独备份三处数据和模型映射，避免多个标签页同时编辑。
+- **永久清空会删除当前画布独占的媒体，无法撤销。** 仅移除插件时，先关服，将插件目录移出 `custom_nodes`，保留上述数据即可。清理只检查当前画布存档里的引用，无法识别其他工具的外部引用。
+- 只需同源连接本机 ComfyUI。首次打开为空白画布。仓库不包含私人项目、工作流数据、模型、第三方插件或本机启动器。
+
+## 开发与验证
+
+```sh
+node --test tests/graphs.test.mjs
+```
+
+入口为 `web/infinite.js`，界面在 `web/studio.mjs`，连线在 `web/flow.mjs`，生成配方在 `web/recipes.mjs`，模型映射在 `web/models.mjs`，四视角和分段分别在 `web/sheet.mjs`、`web/timing.mjs`。Python 负责注册节点、分段保存和本机管理接口。
+
+首版在 Windows、ComfyUI 0.49.0 和 KJNodes 1.5.6 的隔离环境中检查过插件加载、模板连线、存档恢复和配方结构。未进行 GPU 实际推理测试。不同 ComfyUI 版本的模型加载器、视频 API 和队列实现可能变化。
+
+## License
+
+[GPL-3.0-only](LICENSE) · Copyright © 2026 minLaoGe and contributors. 模型、ComfyUI 和第三方节点分别遵循各自的许可。
