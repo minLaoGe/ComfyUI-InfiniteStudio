@@ -1,5 +1,7 @@
 # ComfyUI-InfiniteStudio · 无限画布
 
+**简体中文** · [English](README.en.md) · [English user guide](docs/USER-GUIDE.en.md) · [Agent prompts in English](docs/AGENT-PROMPTS.en.md)
+
 在 ComfyUI 里把角色、场景、提示词和镜头放在同一张画布上。拖线复用参考图和公共提示词，逐镜头控制生成，再按顺序合并视频。随时可返回原生工作流。
 
 **[复制 Agent 适配提示词](docs/AGENT-PROMPTS.md)** · [使用手册](使用说明.md) · [本机配置示例](models.example.json) · [GPL-3.0](LICENSE)
