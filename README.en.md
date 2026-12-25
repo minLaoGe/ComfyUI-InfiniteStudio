@@ -4,6 +4,14 @@
 
 Arrange scenes, characters, props and shots on a zoomable canvas inside ComfyUI. Connect a character once to each shot that uses it, edit a shared style prompt in one place, and send individual shots to your local queue. Your original node graph stays available.
 
+## Watch Rainy Teahouse
+
+[![Eight-second silent film. A slow move into a teahouse cuts to steam rising from a cup.](docs/demo/preview.webp)](https://github.com/minLaoGe/ComfyUI-InfiniteStudio/releases/download/v0.2.0/Rainy-Teahouse.mp4)
+
+**[Eight-second MP4](https://github.com/minLaoGe/ComfyUI-InfiniteStudio/releases/download/v0.2.0/Rainy-Teahouse.mp4)** · **[Download the demo kit](https://github.com/minLaoGe/ComfyUI-InfiniteStudio/releases/download/v0.2.0/Rainy-Teahouse.zip)** · [Compare lighting and scene results](docs/EXAMPLES.en.md)
+
+Z-Image Turbo rendered the stills. MiniMax H3 animated a three-second wide shot and a five-second close-up. The canvas joined them into a 1152 × 640 film at 24 fps. The animation above is a compressed preview. Open `demo/index.html` in the extracted kit to play the film offline, compare settings and copy the original prompts. The kit includes full-size images, source clips and nine API graphs.
+
 ## Try the built-in board
 
 Click the board name at the top left and choose **Example · Rainy Teahouse**. Replace “warm lantern light” with “cool blue daylight” on the blue card. Both the wide shot and the close-up update. The example opens on a separate board, needs no assets or models and submits no jobs.
@@ -121,7 +129,7 @@ node --test tests/*.test.mjs
 
 The extension starts in `web/infinite.js`. The main UI lives in `web/studio.mjs`, connections in `web/flow.mjs`, graph definitions in `web/recipes.mjs`, and filename resolution in `web/models.mjs`. See `web/scene-views.mjs` for scenes, `web/sheet.mjs` for character sheets and `web/timing.mjs` for segmentation. Python handles node registration, segment checkpoints and local management routes.
 
-Initial checks covered loading, template connections, saving, restoring and graph construction in an isolated Windows installation with ComfyUI 0.49.0 and KJNodes 1.5.6. GPU inference was outside that test. Loader options, video APIs and queue behavior may vary by ComfyUI version.
+The v0.2.0 demo ran on Windows with an RTX 5070 Ti using Z-Image Turbo INT8 + FP8, MiniMax H3 fused INT8 and the video join graph. Other presets depend on your local setup. Use `node tools/demo.mjs teahouse-api` to export the same nine API graphs offline to a new directory.
 
 ## License
 

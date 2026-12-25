@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雨巷茶馆 · Rainy Teahouse | InfiniteStudio</title>
+<style>
+:root{color-scheme:light;--paper:#f5f3eb;--ink:#193e34;--line:#c6cfc2;--muted:#516861;--cream:#fffcf4}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;margin:0}
+main{max-width:1180px;margin:auto;padding:0 32px 32px}
+header,footer,.tools,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--line);font-size:13px}
+header strong{letter-spacing:.08em}
+header b{font:32px Georgia,serif;vertical-align:middle;margin-right:10px}
+h1,h2{font-family:Georgia,"Songti SC",SimSun,serif;font-weight:500;margin:0;line-height:1.23}
+h1{font-size:clamp(2.4rem,6vw,4rem);letter-spacing:.03em}h2{font-size:1.7rem}
+.lead{display:flex;align-items:end;justify-content:space-between;padding:34px 0 24px;gap:22px;flex-wrap:wrap}
+p{margin:8px 0 12px}small,footer,.hint{color:var(--muted);font-size:.89rem}
+button, a{color:inherit;font:inherit;font-size:14px;cursor:pointer}
+button{padding:8px 14px;border:1px solid var(--line);background:none;border-radius:22px}
+button:hover{background:#dde5d8}button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--cream)}
+button:focus-visible,a:focus-visible{outline:3px solid #ba7227;outline-offset:3px}
+nav,.tools{gap:7px}.tools{margin-bottom:14px}
+.panel{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(280px,1fr);gap:26px;align-items:start}
+figure{margin:0;min-width:0}
+video,img{display:block;width:100%;border-radius:10px;aspect-ratio:16/9;background:#152722;object-fit:contain}
+video{aspect-ratio:9/5}
+figcaption{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:8px 0}
+aside{border-top:2px solid var(--ink);padding:18px 0 0}
+aside .settings{padding:12px 0;font:13px/1.65 ui-monospace,Consolas,monospace;color:var(--muted);border-bottom:1px solid var(--line);white-space:pre-line}
+aside p{font-size:15px}
+#prompt{padding:14px;background:#e7eadd;border-radius:6px;white-space:pre-wrap;font-size:15px;line-height:1.65;margin:8px 0;overflow-wrap:anywhere}
+#copy{font-size:13px;padding:5px 12px}
+#seek{display:grid;grid-template-columns:3fr 5fr;gap:4px;margin:8px 0}
+#seek button{border-radius:5px;font-variant-numeric:tabular-nums;text-align:left;background:#e1e7dc;border:0;padding:8px 12px}#seek button:hover{background:#cad8c9}
+[hidden]{display:none!important}footer{margin-top:28px;border-top:1px solid var(--line);border-bottom:0}
+@media(max-width:860px){main{padding:0 18px 18px}.panel{grid-template-columns:1fr;gap:15px}.lead{padding-top:21px;gap:12px}header{padding:10px 0}button{padding:7px 10px}nav{gap:4px}}
+</style>
+</head>
+<body>
+<main>
+<header><strong><b>∞</b> INFINITE STUDIO</strong><button id="lang">English</button></header>
+<div class="lead">
+  <div><h1 id="title"></h1><p id="subtitle" class="hint"></p></div>
+  <nav id="tabs"></nav>
+</div>
+<div class="panel">
+  <figure>
+    <div id="choices" class="tools"></div>
+    <video id="film" controls muted playsinline preload="metadata" poster="wide.webp" src="rainy-teahouse.mp4"></video>
+    <div id="seek"><button></button><button></button></div>
+    <img id="still" hidden alt="">
+    <figcaption><span id="caption"></span><a id="download" download></a></figcaption>
+  </figure>
+  <aside aria-live="polite">
+    <h2 id="heading"></h2><div class="settings" id="settings"></div>
+    <p id="intro"></p>
+    <small id="label"></small>
+    <div id="prompt" lang="zh-CN"></div>
+    <button id="copy"></button>
+    <p class="hint" id="tip"></p>
+  </aside>
+</div>
+<footer><span id="note"></span><a id="guide" href="https://github.com/minLaoGe/ComfyUI-InfiniteStudio" target="_blank" rel="noopener"></a></footer>
+</main>
+<script>
+const by=id=>document.getElementById(id)
+const video=by('film')
+let en=location.hash==='#en'||(location.hash!=='#zh'&&!navigator.language.startsWith('zh'))
+let page=0,cup=false,cool=false,tuned=true
+const t=(zh,eng)=>en?eng:zh
+const file=(key)=>key+'.webp'
+const views=[
+  '空茶馆，深色榆木家具，灰砖地面，雨后清晨的漫射光，水彩插画，室内平视，无人。',
+  '向右转 90 度，正对整面木茶架。架上有一排白瓷罐，圆窗只在画面左缘露出一角。',
+  '回头看向入口。深蓝门帘分开，门外是湿润的石板巷。',
+  '向左转 90 度，正对一排木窗。窗下是长桌，桌上只有一只青瓷杯。'
+]
+const videoText=[
+  '镜头从门口缓慢推进，掠过右侧的木茶架，停在窗边木桌前。保持房间布局稳定。',
+  '固定机位，青瓷杯不动，杯口的热气缓缓向左飘散，窗上的雨滴滑落。'
+]
+const shotNames=()=>[t('A · 茶馆全景','A · Wide shot'),t('B · 茶杯特写','B · Close-up')]
+function options(id,labels,active,action){
+  by(id).replaceChildren(...labels.map((s,i)=>{
+    const b=document.createElement('button')
+    b.textContent=s;b.setAttribute('aria-pressed',active===i)
+    b.onclick=()=>{action(i);render();by(id).children[i].focus({preventScroll:true})}
+    return b
+  }))
+}
+function render(){
+  const text=(id,s)=>{by(id).textContent=s}
+  document.documentElement.lang=en?'en':'zh-CN'
+  text('lang',t('English','简体中文'))
+  text('title',t('雨巷茶馆','Rainy Teahouse'))
+  text('subtitle',t('两张静帧，一张场景设定图，一段八秒短片。','Two stills, a scene grid and an eight-second film.'))
+  text('note',t('离线演示 · 所有结果均已生成，切换选项无需 GPU。','Offline demo · Pre-rendered results. No GPU required.'))
+  text('guide',t('在 GitHub 查看操作教程 ↗','Open the walkthrough on GitHub ↗'))
+  by('guide').href='https://github.com/minLaoGe/ComfyUI-InfiniteStudio/blob/main/docs/EXAMPLES'+(en?'.en':'')+'.md'
+  options('tabs',[t('成片','Film'),t('共享前缀','Shared prefix'),t('场景四视图','Scene views')],page,i=>{page=i})
+  by('seek').hidden=video.hidden=page!==0
+  by('still').hidden=page===0
+  by('choices').hidden=page===0
+  let media
+  if(page===0){
+    media=video.getAttribute('src')
+    text('heading',t('从门口到窗边','From door to window'))
+    text('settings','MiniMax H3 · INT8 · 1152 × 640\n24 fps · 8 s · '+t('静音','Silent'))
+    text('intro',t('两张暖光图分别作为首帧。两段生成完成后，用「视频合一」按 A、B 顺序拼接。点击下方镜头名跳转播放。','Each warm still anchors a separate clip. Join A and B in that order with 视频合一. Select a shot below the player to jump to it.'))
+    text('caption',t('全景 3 秒 ＋ 特写 5 秒','3 s wide shot + 5 s close-up'))
+    text('prompt',videoText.join('\n\n'))
+    text('tip',t('种子 A 428、B 429。两段均使用高清 8 步。','Seeds 428 and 429. Both clips use the 8-step quality preset.'))
+    Array.from(by('seek').children).forEach((b,i)=>{
+      b.textContent=(i?'0:03  ':'0:00  ')+shotNames()[i]
+      b.onclick=()=>{video.currentTime=i?3:0;video.play().catch(()=>{})}
+    })
+  }else if(page===1){
+    video.pause()
+    options('choices',[t('全景 · 暖光','Wide · Warm'),t('全景 · 冷光','Wide · Cool'),t('特写 · 暖光','Cup · Warm'),t('特写 · 冷光','Cup · Cool')],Number(cup)*2+Number(cool),i=>{cup=i>1;cool=!!(i%2)})
+    media=file((cup?'cup':'wide')+(cool?'-cool':''))
+    text('heading',shotNames()[Number(cup)])
+    text('settings','Z-Image Turbo · INT8 + FP8 · 1280 × 720')
+    text('intro',t('只改蓝色前缀中的光线描述。对比两组结果，留意灯笼、茶杯底碟和窗外景色。','Only the lighting phrase changes. Compare the lantern, the saucer and the view through the window.'))
+    text('caption',t('同一种子 428 · 8 步 · CFG 1','Seed 428 · 8 steps · CFG 1'))
+    text('prompt','雨后清晨，水彩插画，薄雾和'+(cool?'冷蓝天光':'暖黄灯光')+'。\n'+(cup?'青瓷杯放在窗边木桌上，杯口升起一缕热气。':'从门口看向空茶馆。左侧木窗，右侧茶架，尽头一扇圆窗。'))
+    text('tip',t('第一行是前缀。第二行是镜头正文。固定种子也可能改变布景。','Line 1 is shared. Line 2 belongs to the shot. The setting can change even with the seed fixed.'))
+  }else{
+    video.pause()
+    options('choices',[t('默认','Defaults'),t('调整后','Tuned')],Number(tuned),i=>{tuned=!!i})
+    media=file(tuned?'tuned':'default')
+    text('heading',t('同一张参考图','One reference image'))
+    text('settings',t('右 / 后 / 左 ','Right / back / left ')+(tuned?'88 / 84 / 88%':'65 / 75 / 65%'))
+    text('intro',t('左上保留底图。顺时针看右侧茶架、背面小巷和左侧木窗。三格各自生成，空间关系可能变化。','Top left is the source. Follow the other views clockwise to the shelves, alley and windows. Independent redraws can change the geometry.'))
+    text('caption',t('方向权重','Direction weight')+(tuned?' 80%':' 65%')+' · '+t('模糊半径','Blur radius')+(tuned?' 3':' 0'))
+    text('prompt',views.join('\n\n'))
+    text('tip',t('依次填写主提示词、右侧、背面、左侧。','Paste the four paragraphs into Main, Right, Back and Left, in order.'))
+  }
+  if(page!==0){by('still').src=media;by('still').alt=by('heading').textContent+' · '+by('caption').textContent}
+  by('download').href=media
+  text('download',t('下载','Download')+' '+(page?'WebP':'MP4')+' ↓')
+  text('label',t('实测提示词','Original prompts used for this render'))
+  text('copy',t('复制提示词','Copy prompts'))
+}
+by('lang').onclick=()=>{en=!en;location.hash=en?'en':'zh';render()}
+by('copy').onclick=async()=>{
+  const el=by('prompt')
+  try{
+    await navigator.clipboard.writeText(el.textContent)
+    by('copy').textContent=t('已复制','Copied')
+  }catch{
+    const range=document.createRange();range.selectNodeContents(el)
+    const sel=getSelection();sel.removeAllRanges();sel.addRange(range)
+    by('copy').textContent=t('按 Ctrl/Cmd + C 复制','Press Ctrl/Cmd + C')
+  }
+}
+render()
+</script>
+</body>
+</html>

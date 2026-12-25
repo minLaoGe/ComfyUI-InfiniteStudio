@@ -6,6 +6,14 @@
 
 **[复制 Agent 适配提示词](docs/AGENT-PROMPTS.md)** · [使用手册](使用说明.md) · [本机配置示例](models.example.json) · [GPL-3.0](LICENSE)
 
+## 先看成片 · 雨巷茶馆
+
+[![8 秒静音短片，前 3 秒推进茶馆，后 5 秒观察杯口蒸汽](docs/demo/preview.webp)](https://github.com/minLaoGe/ComfyUI-InfiniteStudio/releases/download/v0.2.0/Rainy-Teahouse.mp4)
+
+**[8 秒 MP4](https://github.com/minLaoGe/ComfyUI-InfiniteStudio/releases/download/v0.2.0/Rainy-Teahouse.mp4)** · **[下载演示包](https://github.com/minLaoGe/ComfyUI-InfiniteStudio/releases/download/v0.2.0/Rainy-Teahouse.zip)** · [暖冷光和四视图实测对比](docs/EXAMPLES.md)
+
+用 Z-Image Turbo 生成全景和特写，再用 MiniMax H3 制作两个镜头，最后由「视频合一」拼成 1152×640、24 fps 的短片。上图为压缩动图。解压演示包后打开 `demo/index.html`，可以离线播放、切换参数对照和复制提示词。包内附原图、分镜视频和 9 份 API 工作流。
+
 ## 先试一张画布
 
 点左上角画布名称，选择 **示例 · 雨巷茶馆**。把蓝色卡片的「暖黄灯光」改成「冷蓝天光」，右侧的茶馆全景和茶杯特写会一起更新。示例会新建独立画布，无需素材或模型，不会自动生成。
@@ -47,7 +55,7 @@ git clone https://github.com/minLaoGe/ComfyUI-InfiniteStudio.git
 
 ## 功能和依赖
 
-画布本身可用于排版、便签、连线和多画布保存。内置生成配方针对 **Z-Image Turbo 与 MiniMax H3**。仓库只包含插件代码、文档和测试，模型与第三方节点需要自行准备。可按需启用其中一部分。
+画布本身可用于排版、便签、连线和多画布保存。内置生成配方针对 **Z-Image Turbo 与 MiniMax H3**。仓库包含插件代码、文档、示例成片和测试。模型与第三方节点需要自行准备，可按需选择。
 
 | 功能 | 需要准备 |
 | --- | --- |
@@ -115,7 +123,7 @@ node --test tests/*.test.mjs
 
 入口为 `web/infinite.js`，界面在 `web/studio.mjs`，连线在 `web/flow.mjs`，生成配方在 `web/recipes.mjs`，模型映射在 `web/models.mjs`，场景和角色分别在 `web/scene-views.mjs`、`web/sheet.mjs`，视频分段在 `web/timing.mjs`。Python 负责注册节点、分段保存和本机管理接口。
 
-首版在 Windows、ComfyUI 0.49.0 和 KJNodes 1.5.6 的隔离环境中检查过插件加载、模板连线、存档恢复和配方结构。未进行 GPU 实际推理测试。不同 ComfyUI 版本的模型加载器、视频 API 和队列实现可能变化。
+v0.2.0 的雨巷茶馆示例在 Windows 和 RTX 5070 Ti 上实际运行了 Z-Image Turbo INT8 + FP8、MiniMax H3 融合 INT8 和视频合一。其他预设的运行效果取决于本机环境。运行 `node tools/demo.mjs teahouse-api` 可在新目录导出相同的 9 份 API 工作流，无需联网。
 
 ## License
 
