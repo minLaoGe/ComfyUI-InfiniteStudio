@@ -1,6 +1,9 @@
-import {partLimit,buildPrompt,buildJoin,usesH3References,imageModelFor,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=studio16-edit1";
+import {partLimit,buildPrompt,buildJoin,usesH3References,imageModelFor,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=studio20-image1";
+import {sceneViewsGraph} from "./scene-views.mjs?v=studio20-image1";
 import {mixBgm} from "./bgm.mjs?v=studio9";
-import {sheetLayout,sheetGraph} from "./sheet.mjs?v=studio14";
+import {sheetLayout,sheetGraph} from "./sheet.mjs?v=studio20-image1";
+
+export const isSceneViews=d=>d?.mode==="img2img"&&d.sheetMode==="scene";
 
 export const rates=[24,30,48,60];
 export const maxSeconds=30;
@@ -24,7 +27,7 @@ export function jobTitle(o){
   if(d?.mode==="join")return " · "+d.paths.length+" 段";
   const model=d?.mode?.endsWith("video")?" · "+videoModelFor(d.videoModel).short:"";
   if(!plan){
-    return d?.mode?.endsWith("img")?(d.sheetActive?" · 四视角设定图":"")+" · "+imageModelFor(d.imageModel).short:model;
+    return d?.mode?.endsWith("img")?(isSceneViews(d)?" · 场景四视图":d.sheetActive?" · 四视角设定图":"")+" · "+imageModelFor(d.imageModel).short:model;
   }
   if(plan.taskId)return model+" · 共 "+plan.parts.length+" 段";
   if(plan.videos.length===plan.parts.length)return model+" · 合并视频";
@@ -35,7 +38,7 @@ export function jobTitle(o){
 // long video runs must never change references halfway through the shot.
 export function prepareJob(d,source){
   const sheet=sheetLayout(d);
-  const [width,height]=sheet?[sheet.width,sheet.height]:d.size.split("×").map(Number);
+  const [width,height]=isSceneViews(d)?[1536,864]:sheet?[sheet.width,sheet.height]:d.size.split("×").map(Number);
   const params={...d,quality:d.quality==="fast"?"fast":"max"};
   if(d.mode.endsWith("img")){
     params.imageModel=imageModelFor(d.imageModel).id;
@@ -79,7 +82,8 @@ function finishShot(options,d,offset=0,seconds){
   return graph;
 }
 export function graphFor({params:d,width,height,plan}){
-  const options={...d,quality:d.quality||(plan?"fast":"max"),width,height,denoise:Number(d.strength)/100};
+  const options={...d,quality:d.quality||(plan?"fast":"max"),width,height,denoise:Number(d.strength??65)/100};
+  if(!plan&&isSceneViews(d))return sceneViewsGraph(options);
   // Previously submitted BF16 jobs always used 20 steps. Keep that on resume.
   if(videoModelFor(d.videoModel).ref2va&&d.bf16Steps==null)options.bf16Steps=20;
   if(!plan&&d.sheetActive&&d.mode.endsWith("img"))return sheetGraph(options,{width,height,upscale:width===7680});

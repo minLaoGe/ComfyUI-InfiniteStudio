@@ -20,28 +20,36 @@ function steps(type,n){
 }
 
 const sheetViews={17:"正面全身",117:"侧面",217:"背面",317:"面部细化"};
-const sheetIds=Object.keys(sheetViews);
-const isSheet=(graph,meta)=>meta?.sheet===true||sheetIds.every(id=>graph[id]?.class_type==="KSampler");
+const sceneViews={35:"右侧",45:"背面",55:"左侧"};
+function viewSamplers(graph,meta){
+  const sampled=views=>Object.keys(views).every(id=>graph[id]?.class_type==="KSampler");
+  // A scene reuses the original front tile. Only the three redraws are sampled.
+  if(graph[19]?.class_type==="SaveImage"&&graph[19].inputs?.images?.[0]==="62"&&
+      [60,61,62].every(id=>graph[id]?.class_type==="ImageStitch")&&sampled(sceneViews))return sceneViews;
+  if(meta?.sheet===true||sampled(sheetViews))return sheetViews;
+  return null;
+}
 
-function sheetProgress(graph,nodes){
+function sheetProgress(graph,nodes,views){
+  const scene=views===sceneViews,ids=Object.keys(views);
+  const name=scene?"场景四视图":"设定图";
   const save=graph[19]&&graph[19].class_type!=="SaveImage"?null:nodes[19];
   if(save?.state==="finished")return {label:"输出已保存",value:100};
-  if(save?.state==="running")return {label:"保存设定图",value:99};
-  // Branches can execute in any order. Each contributes 24% (eight steps),
-  // leaving the final 4% for assembling and saving the sheet.
+  if(save?.state==="running")return {label:"保存"+name,value:99};
+  // Independent branches may run out of order. Reserve 4% for assembly/save.
   let work=0,active;
-  for(const id of sheetIds){
+  for(const id of ids){
     const node=nodes[id];
-    if(node?.state==="finished")work++;
+    if(node?.state==="finished"||(scene&&nodes[Number(id)+1]))work++;
     else if(node?.state==="running"){
       work+=fraction(node);
       if(!active||fraction(nodes[active])===1)active=id;
     }
   }
-  if(work===sheetIds.length)return {label:"设定图拼版",value:96};
-  const label=active?sheetViews[active]+" · 采样"+steps("KSampler",nodes[active]):
-    work?"设定图 · 已完成 "+work+"/4 个视角":"准备设定图";
-  return {label,value:Math.floor(24*work)};
+  if(work===ids.length||(scene&&nodes[62]))return {label:name+"拼版",value:96};
+  const label=active?views[active]+" · 采样"+steps("KSampler",nodes[active]):
+    work?name+" · 已完成 "+work+"/"+ids.length+(scene?" 个补充视角":" 个视角"):"准备"+name;
+  return {label,value:Math.floor((96/ids.length)*work)};
 }
 
 export function describeProgress(graph,meta,nodes,checkpoint=0){
@@ -55,7 +63,8 @@ export function describeProgress(graph,meta,nodes,checkpoint=0){
   const hasData=Object.keys(nodes).length>0;
   if(!hasData&&!checkpoint&&!(segmented&&graph[190]?.class_type==="LoadVideo"))
     return {label:segmented?"第 1/"+parts+" 段 · 等待进度数据":"等待进度数据",value:null};
-  if(isSheet(graph,meta))return sheetProgress(graph,nodes);
+  const views=viewSamplers(graph,meta);
+  if(views)return sheetProgress(graph,nodes,views);
   if(!meta||(!image&&!video)){
     // For unrelated workflows the graph can have lazy branches. Only state
     // what the running node itself reports, with no guess about total work.
@@ -123,7 +132,8 @@ export function queueProgress({api,create,header}){
     const {bar,label,amountEl}=job.view;
     if(label.textContent!==info.label)label.textContent=info.label;
     if(amountEl.textContent!==amount)amountEl.textContent=amount;
-    job.view.box.title=job.sheet?"按四个视角的采样步数估算，最后 4% 用于拼版和保存。":
+    job.view.box.title=job.views===sceneViews?"正面沿用母图，按三个补充视角的采样进度估算，最后 4% 用于拼版和保存。":
+      job.views?"按四个视角的采样步数估算，最后 4% 用于拼版和保存。":
       info.nodeOnly?"显示当前节点上报的进度。":"按采样步数和输出阶段估算，补帧、保存和合成各计一步。";
     bar.setAttribute("aria-valuetext",summary);
     bar.setAttribute("aria-label",info.nodeOnly?"当前节点进度":"任务进度");
@@ -149,7 +159,7 @@ export function queueProgress({api,create,header}){
       if(!id||running.has(id))continue;
       const meta=extra?.infinite_studio,nodes=Object.create(null);
       const job={id,meta,graph:graph||{},nodes,completed:0};
-      job.sheet=isSheet(job.graph,meta);
+      job.views=viewSamplers(job.graph,meta);
       job.info=restore(id)||describeProgress(job.graph,meta,nodes);
       running.set(id,job);
     }
@@ -181,7 +191,9 @@ export function queueProgress({api,create,header}){
       nodes[n.node_id??key]={state:n.state,value:n.value,max:n.max};
     }
     // A delayed snapshot must not erase another branch's already reported steps.
-    if(job.sheet)for(const id of sheetIds){
+    if(job.views)for(const id of Object.keys(job.views)){
+      // ComfyUI may skip a cached sampler and first report its decoder.
+      if(job.views===sceneViews&&nodes[Number(id)+1])nodes[id]={state:"finished"};
       if(fraction(job.nodes[id])>fraction(nodes[id]))nodes[id]=job.nodes[id];
     }
     job.nodes=nodes;update(job);
@@ -191,9 +203,9 @@ export function queueProgress({api,create,header}){
     if(!job||d.node==null||!number(d.value)||!number(d.max)||!d.max)return;
     const key=String(d.node);
     if(job.nodes[key]?.state==="finished")return;
-    if(job.sheet&&sheetViews[key]&&fraction(d)<fraction(job.nodes[key]))return;
+    if(job.views?.[key]&&fraction(d)<fraction(job.nodes[key]))return;
     for(const [id,node] of Object.entries(job.nodes)){
-      if(job.sheet&&sheetViews[id])continue;
+      if(job.views?.[id])continue;
       if(node.state==="running"&&id!==key)delete job.nodes[id];
     }
     job.nodes[key]={state:"running",value:d.value,max:d.max};update(job);

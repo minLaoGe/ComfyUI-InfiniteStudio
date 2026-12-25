@@ -40,6 +40,24 @@ header strong{margin-right:12px;letter-spacing:1.1px}
 #boards [data-do=new]{color:var(--accent)}
 #boards [data-do=clearBoard]{color:#ff9c96}
 #boards [data-do=clearBoard]:hover{background:#f9746817}
+#boards .boardChoice{display:flex;align-items:center;gap:6px;width:min(344px,calc(100vw - 52px));margin:2px 0}
+#boards .boardChoice button:first-child{min-width:0;flex:1}
+#boards .boardChoice span{overflow:hidden;text-overflow:ellipsis}
+#boards button[data-delete-board]{width:auto;font-size:12px;gap:4px;padding:0 8px;color:#ffaca5}
+#boards button[data-delete-board] svg{width:15px;height:15px}
+#boards button[data-delete-board]:hover{background:#532e2e;color:#ffcac6}
+#queuePanel #clearPending,#queuePanel .deletePending{color:#ffaca5;background:#ff817613;font-size:12px;padding:0 9px}
+#queuePanel #clearPending{height:29px}
+#queuePanel #clearPending:enabled:hover,#queuePanel .deletePending:hover{background:#593431;color:#ffd4ce}
+#queuePanel .deletePending{margin-left:auto}
+dialog#queueConfirm{margin:auto;width:min(410px,92vw);height:fit-content;max-height:92dvh;overflow:auto;padding:22px;background:#202326;border:1px solid #42464a;border-radius:16px;box-shadow:0 16px 60px #0007}
+#queueConfirm::backdrop{background:#050608b0;backdrop-filter:blur(4px)}
+#queueConfirm strong{font-size:18px}
+#queueConfirm p{color:#c2c9cc;line-height:1.8;margin:15px 0 22px}
+#queueConfirm .row{gap:12px}
+#queueConfirm button{background:#34393e;color:white;padding:0 14px}
+#queueConfirm #confirmDequeue{background:#ff968e;color:#35100d;font-weight:650}
+#queueConfirm #confirmDequeue:enabled:hover{background:#ffafa9}
 dialog#clearBoard{margin:auto;width:min(440px,92vw);height:fit-content;max-height:92dvh;overflow:auto;padding:23px;border:1px solid #42464a;border-radius:16px;background:#202326;box-shadow:0 16px 60px #0007}
 #clearBoard::backdrop{background:#050608b0;backdrop-filter:blur(4px)}
 #clearHeading{font-size:18px}
@@ -652,3 +670,40 @@ section.pop:has(.cast-panel){width:min(760px,95vw)}
 .cast-edit .cast-apply:disabled{opacity:.38}
 .cast-pick button{color:var(--accent);background:#88ebce12}
 @media(max-width:560px){.cast-grid{grid-template-columns:1fr}.cast-list{height:110px}}
+
+/* Image and scene controls share the same node editor as video tuning. */
+#settings.imageSettings{width:min(478px,calc(100% - 16px));padding:0 16px 14px;gap:10px;background:#202427;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#566865 transparent;grid-template-columns:minmax(0,1fr)}
+#dock:has(#sheetNote:not([hidden])) #settings.imageSettings{bottom:82px}
+#imageControls,#viewSettings{display:grid;min-width:0;gap:11px;grid-template-columns:minmax(0,1fr)}
+#imageControls .imgHead{position:sticky;top:0;background:#202427;z-index:1;border-bottom:1px solid var(--line);padding:11px 0 9px}
+#imgHeading{color:var(--accent);font-size:14px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#imageControls .imgHead button{font-size:12px;padding:0 8px;height:28px;background:#303639}
+#imageControls .imgHead button:hover{background:#335449}
+#imageControls #closeImage{min-width:26px;padding:0 4px;background:none}
+#imageControls .imgGrid,#imageControls .imgAngles{display:grid;gap:9px 12px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+#imageControls .imgAngles{grid-template-columns:repeat(3,minmax(0,1fr))}
+#imageControls label{color:#c6d3d3;min-width:0;font-size:12px;line-height:1.45}
+#imageControls :is(input,select,textarea){font-size:13px;width:100%;min-width:0;font-variant-numeric:tabular-nums;color:#edf4f3;scroll-margin-top:56px}
+#imageControls :is(input[type=number],select){border:1px solid #394447;background:#15191b;border-radius:7px;height:32px;padding:0 9px}
+#imageControls select{appearance:auto;overflow:hidden;text-overflow:ellipsis}
+#imageControls textarea{padding:8px 10px;resize:vertical;min-height:56px;line-height:1.55;scrollbar-width:thin}
+#imageControls :is(input,textarea,select):focus{border-color:var(--accent)}
+#imageControls input:invalid{border-color:#fc9879;color:#ffb39a}
+#imageControls small{display:block;line-height:1.55;font-size:12px;color:#a6b4b9}
+#imgLayoutHint{grid-column:1/-1}
+#imgLayoutRow:has(#redrawBox[hidden]) label{grid-column:1/-1}
+#imageControls .imgLine{display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--line)}
+#imageControls .imgLine b{color:#a6efda;font-size:13px;font-weight:600}
+#imageControls .imgWeights{display:grid;gap:12px;align-items:center;grid-template-columns:auto 1fr 73px}
+#imageControls #imgRatio{margin-top:-8px;color:#9dd7c9}
+#imageControls #cropHint{align-self:center}
+#directionDetails{min-width:0;background:#181d20;border:1px solid #364344;border-radius:8px;padding:8px 11px}
+#directionDetails summary{cursor:pointer;color:#a9ddce;font-size:13px;font-weight:550}
+#directionDetails[open] :is(label,small){margin:8px 0}
+#settings.imageSettings #details{border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
+#settings.imageSettings [data-copy-text]{justify-self:stretch}
+.flow .flow-status{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:440px){
+  #imageControls .imgAngles{gap:7px}
+  #dock #settings.imageSettings{right:0;width:100%}
+}

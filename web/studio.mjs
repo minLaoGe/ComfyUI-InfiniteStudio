@@ -1,17 +1,19 @@
 import { adaptModels } from "./models.mjs";
+import {teahouseExample} from "./examples.mjs?v=0.2.0";
+import {imageMarkup,setupImagePanel} from "./image-settings.mjs?v=studio20-image1";
 import {openCast,castPairs,role} from "./cast.mjs?v=studio18-cast1";
-import {boardCleaner} from "./clear-board.mjs?v=1";
+import {boardCleaner} from "./clear-board.mjs?v=2";
 import {isJoin,sequence,videoSource,newJoin,selectedClips,joinError,joinJob,renderJoin} from "./join.mjs?v=studio16-edit1";
 import {renderSpeech,editSpeech} from "./speech-ui.mjs?v=1";
-import {rates,maxSeconds,durationLabel,timing,jobTitle,prepareJob,taskGraph} from "./timing.mjs?v=studio16-edit1";
-import {imageModels,imageModelFor,videoModels,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=studio16-edit1";
-import {sheetLayout} from "./sheet.mjs?v=studio14";
+import {rates,maxSeconds,durationLabel,timing,jobTitle,prepareJob,taskGraph,isSceneViews} from "./timing.mjs?v=studio20-image1";
+import {imageModels,imageModelFor,videoModels,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=studio20-image1";
+import {sheetLayout} from "./sheet.mjs?v=studio20-image1";
 import { limits,sourceOK,refName,inputs,pictures,inputGroup,composePrompt,canConnect,connect,newFlow,sharedExample,resolveInputs,arrangeGraph,voiceFor,pruneVoices,setVoiceTarget } from "./flow.mjs?v=studio18-cast1";
 import {aliasFor,pictureName,oldTags,conflictFor,installMentions,mentionRanges,redrawMention,redrawPrompt} from "./mentions.mjs?v=studio7";
 import {paintText,installEditor} from "./inline.mjs?v=studio9";
 import {openSound,prepareSound} from "./sound.mjs?v=studio18-cast1";
 import {organizeCanvas} from "./layout.mjs?v=studio5";
-import {queuePanel,sortQueue} from "./queue.mjs?v=studio8";
+import {queuePanel,sortQueue} from "./queue.mjs?v=studio20-image1";
 
 const paths = {
   logo:"M12 12C9 8 7.5 6.5 5.5 6.5a5.5 5.5 0 0 0 0 11C10 17.5 14 6.5 18.5 6.5a5.5 5.5 0 0 1 0 11c-2 0-3.5-1.5-6.5-5.5Z",
@@ -87,7 +89,7 @@ export async function createStudio(app,api) {
   const action=id=>$('[data-do="'+id+'"]');
   const css=document.createElement("link");
   css.rel="stylesheet";
-  css.href=new URL("./studio.css?v=studio18-cast1",import.meta.url).href;
+  css.href=new URL("./studio.css?v=studio20-image1",import.meta.url).href;
   const loaded=new Promise((ok,fail)=>{css.onload=ok;css.onerror=()=>fail(new Error("无法加载画布样式"))});
   root.append(css);
   const panel=document.createElement("dialog");
@@ -127,14 +129,14 @@ export async function createStudio(app,api) {
   '<small id="refHint" hidden></small>'+
   '<div class="row"><select id="mode" aria-label="生成方式">'+Object.entries(modes).filter(([k])=>k!=="join").map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("")+'</select>'+
   '<select id="size" aria-label="画面尺寸">'+["832×480","480×832","768×768","1152×640","640×1152","1280×720","720×1280","1344×768","768×1344","1024×1024"].map(x=>'<option>'+x+'</option>').join("")+'</select>'+
-  '<select id="sheetMode" aria-label="画面布局" title="自动识别特写与正侧背三视图，也可手动指定"><option value="auto">自动布局</option><option value="on">四视角设定图</option><option value="off">普通单图</option></select>'+
+  '<select id="sheetMode" aria-label="画面布局" title="自动识别特写与正侧背三视图，也可手动指定"><option value="auto">自动布局</option><option value="on">角色四视角</option><option value="scene">场景四视图</option><option value="off">普通单图</option></select>'+
   '<select id="sheetSize" aria-label="设定图尺寸" title="提示词写了 8K 时，自动尺寸会放大两倍" hidden><option value="auto">自动尺寸</option><option value="native">3840×1600</option><option value="8k">8K 放大</option></select>'+
   '<select id="sheetSource" aria-label="底图构图" title="请选择底图里的人物构图，推荐单人居中、面向镜头" hidden><option value="face">底图为正面头像</option><option value="body">底图为正面全身</option></select>'+
   '<div id="timing" hidden><label id="secondsBox" title="输入总秒数，支持小数。超过 15 秒自动分段"><input type="number" id="seconds" min="1" max="'+maxSeconds+'" step="any" required aria-label="视频总时长（秒）">秒</label>'+
   '<select id="fps" aria-label="帧率" title="每秒帧数">'+rates.map(f=>'<option value="'+f+'">'+f+' fps</option>').join("")+'</select></div>'+
   '<label id="mix" hidden>重绘 <input id="strength" type="range" value="65" min="1" max="100"><span>65%</span></label><span class="fill"></span>'+
   btn("generate","go","生成  Ctrl Enter","生成")+'</div><small id="sheetNote" role="status" hidden></small><small id="timingNote" role="status" hidden></small></div>'+
-  '<div id="settings" class="pop" hidden>'+
+  '<div id="settings" class="pop" hidden>'+imageMarkup(icon('close'))+
   '<div id="tuningHead" class="row" hidden><strong>视频画质</strong><span class="fill"></span><button type="button" id="applyHD" title="恢复高画质、清晰锐化和 CRF 10，保留时长、帧率与音轨">套用高清</button><button id="closeTuning" type="button" title="收起画质设置" aria-label="收起画质设置">'+icon("close")+'</button></div>'+
   '<label id="qualityBox">基础预设<select id="quality"><option value="max">最高画质 · 8 步全稠密</option><option value="fast">快速 · 4 步稀疏</option></select></label>'+
   '<label id="bf16Box" hidden>BF16 采样<select id="bf16Steps"><option value="10">预览 · 10 步</option><option value="14" selected>均衡 · 14 步</option><option value="20">完整 · 20 步</option></select></label>'+
@@ -475,10 +477,14 @@ export async function createStudio(app,api) {
     const layout=sheetLayout({mode:mode.value,sheetMode:$("#sheetMode").value,sheetSize:$("#sheetSize").value,
       prompt:editorPrompt()});
     $("#sheetMode").hidden=mode.value.endsWith("video");
-    $("#size").hidden=!!layout;
-    $("#sheetSize").hidden=$("#sheetNote").hidden=!layout;
+    const scene=img&&$("#sheetMode").value==="scene";
+    $("#size").hidden=!!layout||scene;
+    $("#mix").hidden=!img||scene;
+    imagePanel.update(focusFlow()?.name,!!layout);
+    $("#sheetSize").hidden=!layout;
+    $("#sheetNote").hidden=!layout&&!scene;
     $("#sheetSource").hidden=!layout||!img;
-    $("#sheetNote").textContent=layout?"四视角 · 特写 / 正面 / 侧面 / 背面 · "+layout.width+"×"+layout.height+
+    $("#sheetNote").textContent=scene?"场景四视图 · 1536×864 · 左上原图，右上右侧，右下背面，左下左侧":layout?"四视角 · 特写 / 正面 / 侧面 / 背面 · "+layout.width+"×"+layout.height+
       (layout.upscale?"（2 倍放大）":"")+(img?" · 侧背按描述生成，请写清发型和服装":""):"";
   }
   const tuningFields=["tuneSteps","tuneAttention","tuneReference","tuneSharpen","tuneCrf"];
@@ -542,18 +548,19 @@ export async function createStudio(app,api) {
     pick.title=video?"插入人物或场景参考":"为图生图选择一张底图";
     pick.setAttribute("aria-label",pick.title);
     showSoundStatus();
-    $("#mix").hidden=mode.value!=="img2img";
     $("#mix span").textContent=$("#strength").value+"%";
     const {fps,frames}=currentTiming;
     $("#details").textContent=video?durationLabel(frames,fps)+" · "+fps+" fps"+(fps>24?" · 按需补帧":"")+" · "+frames+" 帧 · "+
-      tuningInfo({...tuningValues(),mode:mode.value},currentTiming.parts.length>1):model.label+" · 8 步 · Res Multistep · CFG 1";
+      tuningInfo({...tuningValues(),mode:mode.value},currentTiming.parts.length>1):model.short+" · "+$("#imageSteps").value+" 步 · "+$("#imageSampler").value+" / "+$("#imageScheduler").value+" · CFG "+$("#imageCfg").value;
     timingNote(video);updateSheet();referenceHint();
     prompt.placeholder=mode.value==="txt2img"?"描述想生成的画面…":video?"输入 @ 选择人物或场景，再描述动作和镜头…":"输入 @ 选择底图，描述重绘后的画面…";
   }
   const fields=["mode","imageModel","videoModel","bf16Steps","detail","videoTrack","size","sheetMode","sheetSize","sheetSource","seconds","fps","quality","seed","strength","prompt","sound",...tuningFields];
+  const imagePanel=setupImagePanel({$,api,saveDraft,remember,editing:()=>!!focusFlow()});
   function draft(){
     const d=Object.fromEntries(fields.map(k=>[k,$("#"+k).value]));
     for(const k of tuningFields)if(!d.mode.endsWith("video")||!d[k])delete d[k];
+    imagePanel.collect(d);
     if(music)d.bgm={...music};
     // Reused results already contain the prefix in plain text. Keep its boundary
     // for four-view parsing only while the original leading lines are intact.
@@ -571,6 +578,7 @@ export async function createStudio(app,api) {
     reusedPrefix=d.promptPrefix||"";
     const defaults={mode:"txt2img",size:d.mode?.endsWith("video")?"1152×640":"832×480",sheetMode:"auto",sheetSize:"auto",sheetSource:"face",seconds:"5",strength:"65",quality:"max"};
     for(const key of fields)$("#"+key).value=d[key]??defaults[key]??"";
+    imagePanel.fill(d);
     $("#imageModel").value=imageModelFor(d.imageModel).id;
     $("#videoModel").value=videoModelFor(d.videoModel).id;
     $("#bf16Steps").value=String(originalSteps(d.bf16Steps));
@@ -586,6 +594,8 @@ export async function createStudio(app,api) {
   function saveDraft(e){
     const editor=focusFlow();
     const target=e?.target;
+    if(target===$("#strength"))$("#redrawPct").value=target.value;
+    if(mode.value!=="img2img"&&$("#sheetMode").value==="scene")$("#sheetMode").value="off";
     if(target===$("#quality")){
       for(const k of ["tuneSteps","tuneAttention","tuneReference","tuneCrf"])$("#"+k).value="";
       $("#detail").value=$("#quality").value==="max"?"clear":"light";
@@ -1006,7 +1016,7 @@ export async function createStudio(app,api) {
     el.querySelector(".caption span").textContent=title;
     const t=o.draft.mode.endsWith("video")?timing(o.draft):null;
     const layout=sheetLayout({...o.draft,prompt:desc});
-    el.querySelector(".caption small").textContent=layout?"四视角 · "+layout.width+"×"+layout.height:o.draft.size+(t?" · "+durationLabel(t.frames,t.fps)+" · "+t.fps+" fps":"");
+    el.querySelector(".caption small").textContent=isSceneViews(o.draft)?"场景四视图 · 1536×864":layout?"四视角 · "+layout.width+"×"+layout.height:o.draft.size+(t?" · "+durationLabel(t.frames,t.fps)+" · "+t.fps+" fps":"");
     el.querySelector(".caption small").textContent+=" · "+(t?videoModelFor(o.draft.videoModel):imageModelFor(o.draft.imageModel)).short;
     const rail=el.querySelector(".rail"),stamp=JSON.stringify(refs.map(a=>[a.id,a.path,a.name]));
     if(rail.dataset.stamp!==stamp){
@@ -1039,11 +1049,16 @@ export async function createStudio(app,api) {
       status.title=status.textContent;
     }
     const tune=el.querySelector(".flow-quality");
-    tune.hidden=!t;
+    tune.hidden=false;
     if(t){
       tune.textContent="画质 · "+videoLabel(o.draft);
       tune.title=tuningInfo(o.draft,t.parts.length>1);
       tune.setAttribute("aria-label","调整视频画质 · "+tune.title);
+    }else{
+      const d=o.draft;
+      tune.textContent=isSceneViews(d)?"四视图参数":"详细参数";
+      tune.title=(d.imageSteps??8)+" 步 · CFG "+(d.imageCfg??1)+" · "+(d.imageSampler||"res_multistep");
+      tune.setAttribute("aria-label",tune.textContent+" · "+tune.title);
     }
     el.querySelector(".flow-run").disabled=busy;
   }
@@ -1102,6 +1117,16 @@ export async function createStudio(app,api) {
     }
     state.links=true;add(f,at);
     fit([...sources,f]);save();prompt.focus({preventScroll:true});
+  }
+  function openExample(language){
+    const {title,items}=teahouseExample(language);
+    const next=fresh(title);
+    for(let i=2;state.boards.some(b=>b.title===next.title);i++)next.title=title+" "+i;
+    next.items=items;
+    if(dock.classList.contains("wide"))expandPrompt(false,false);
+    state.boards.push(next);state.links=true;
+    activate(next);save();
+    notify(language==="en"?"Edit the blue card to update both prompts. Nothing has been submitted.":"修改左侧蓝色前缀，观察两个镜头的提示词。示例没有提交生成任务。",5200);
   }
   function openTemplate(){
     const sources=chosen().filter(isImage);
@@ -1560,7 +1585,7 @@ export async function createStudio(app,api) {
     selected=new Set([item.id]);mark();fit([item]);save();
   }
   const queueUI=queuePanel({root,api,request,notify,getCompleted,onResult,copyButton,active:()=>panel.open&&!!state,
-    onInterrupt:id=>{if(matchJob(id))poll()},
+    onInterrupt:id=>{if(matchJob(id))poll()},onDequeue:()=>{if(pending().length)poll()},
     find:id=>{
       const job=matchJob(id);
       if(!job)return null;
@@ -1616,6 +1641,7 @@ export async function createStudio(app,api) {
   }
   async function generate(){
     if(isJoin(current()))return combine(current());
+    if(!imagePanel.valid())return;
     if(mode.value.endsWith("video")&&!timeValid()){
       secondInput.focus();return notify($("#timingNote").textContent);
     }
@@ -1658,7 +1684,7 @@ export async function createStudio(app,api) {
         o.x=0;o.y=b.items.length?Math.max(...b.items.map(a=>a.y+a.h))+64:0;
         b.items.push(o);
       }
-      save();poll();notify(o.plan?"已整条入队 · "+o.plan.parts.length+" 段连续生成并合并":prepared.params.sheetActive?"四视角已入队 · 完成后合成一张设定图":"已提交本机 ComfyUI 队列");
+      save();poll();notify(o.plan?"已整条入队 · "+o.plan.parts.length+" 段连续生成并合并":isSceneViews(prepared.params)?"场景四视图已入队 · 三个方向分开重绘":prepared.params.sheetActive?"四视角已入队 · 完成后合成一张设定图":"已提交本机 ComfyUI 队列");
     }finally{action("generate").disabled=false}
   }
   function completeJob(b,o,itemList){
@@ -1745,6 +1771,7 @@ export async function createStudio(app,api) {
         }
         const h=(await request("/history/"+encodeURIComponent(o.job)))[o.job];
         if(!b.items.includes(o))continue;
+        if(queueUI.takeRemoved(o.job)&&!h){completeJob(b,o,[]);continue}
         if(h?.status?.messages?.some(m=>m[0]==="execution_interrupted")){
           completeJob(b,o,[{...o,error:"已中断"}]);
           notify("任务已中断"+(o.plan?" · 选中任务卡可继续生成":""));
@@ -2062,12 +2089,14 @@ export async function createStudio(app,api) {
   }
   function boards(){
     const el=$("#boards");el.hidden=!el.hidden;
-    el.innerHTML=btn("new","plus","新建空白画布","新建画布")+"<hr>";
+    el.innerHTML=btn("new","plus","新建空白画布","新建画布")+
+      btn("exampleZh","prefix","新建中文示例画布，不提交任务","示例 · 雨巷茶馆")+
+      btn("exampleEn","prefix","Create an English example board without rendering","Example · Rainy Teahouse")+"<hr>";
     for(const b of state.boards){
       const pick=document.createElement("button");pick.textContent=b.title+" · "+b.items.length;
       pick.classList.toggle("active",b===board);
       pick.onclick=()=>{el.hidden=true;if(b!==board){activate(b);save()}};
-      el.append(pick);
+      el.append(cleaner.row(b,pick,icon("trash")));
     }
     el.insertAdjacentHTML("beforeend","<hr>"+btn("backup","download","备份全部画布布局","备份布局 JSON")+
       btn("clearBoard","trash","清空当前画布","清空当前画布…"));
@@ -2075,13 +2104,14 @@ export async function createStudio(app,api) {
   const cleaner=boardCleaner({
     root,request,notify,flush,current:()=>({state,board}),
     ready:()=>!writing&&!conflict,changed:()=>dirty,
-    busy:()=>joining.size||action("generate").disabled||pending().some(job=>job.b===board),
-    applied(next){
-      if(dirty)save();
+    busy:target=>joining.size||action("generate").disabled||pending().some(job=>job.b===target),
+    applied(next,restoreActive){
+      if(dirty||restoreActive)save();
       else {localStorage.removeItem(backupKey);saved.textContent="已保存"}
       resultIndex.clear();queueUI.hide();toggleLibrary(false);
       lastLoad++;library=[];$("#grid").replaceChildren();
-      activate(next);
+      if(next!==board)activate(next);
+      else jobText();
     }
   });
   function download(src,name){
@@ -2122,6 +2152,7 @@ export async function createStudio(app,api) {
         selected.clear();organizeCanvas(board.items);state.links=true;
         sync();fit();save();main.focus({preventScroll:true});return notify("已按连线整理 "+board.items.length+" 张卡片 · Ctrl + Z 可撤销");
       }
+      case "exampleZh":case "exampleEn":return openExample(id==="exampleEn"?"en":"zh");
       case "shared":return openTemplate();
       case "joinClips":return addJoin(chosen());
       case "addNode":if(!$("#addMenu").hidden){$("#addMenu").hidden=true;return}return showAdd(null,chosen().filter(o=>sourceOK(o)||videoSource(o)));
@@ -2170,7 +2201,7 @@ export async function createStudio(app,api) {
         fit(list);sync();return save();
       }
       case "expandPrompt":return expandPrompt(!dock.classList.contains("wide"));
-      case "options":$("#settings").hidden=!$("#settings").hidden;return;
+      case "options":$("#settings").hidden=!$("#settings").hidden;$("#settings").scrollTop=0;return;
       case "retryPart":if(o?.plan&&o.error){await continueJob(board,o,o.plan);poll()}return;
       case "generate":return generate();
       case "remix":return setMode("img2img");
@@ -2186,6 +2217,7 @@ export async function createStudio(app,api) {
       case "send":return sendNode(o);
       case "dismiss":return dismiss();
       case "help":return popup("画布操作",
+        "<p>图片节点点「详细参数」可调整采样、重绘、负面提示词等。图生图选择「场景四视图」后，分别调整右侧、背面、左侧的重绘强度及方向描述。左上保留参考图，其余方向由模型推断。</p>"+
         "<p>文生图和图生图的提示词框上方可以选「老版 · INT8 + FP8」或「新版 · 双 BF16」。新节点和以前没有选择的节点默认用老版。四视角也使用所选模型，每个节点单独记住选择。</p>"+
         "<p>点左侧「＋」→「前缀提示词」，在蓝色卡片里输入共用文字，也可点「放大编辑」。从右侧 + 拉线到一个或多个生成节点。多条前缀按连线顺序排在便签和节点正文之前，可在下方用 ‹ › 调整。双击蓝线只断开这条连接，已入队任务不受影响。</p>"+
         "<p>从图片或便签右侧的 + 拖到生成节点，可共享素材。拖到空白处新建分支。双击输入线断开。选节点后，在底部调整顺序、填写提示词。参考图生视频可接 1 至 9 张图，图生视频接首帧和可选尾帧。</p>"+
@@ -2231,7 +2263,7 @@ export async function createStudio(app,api) {
   const typing=()=>root.activeElement?.matches("input,textarea,select,[contenteditable=true]");
   function key(e){
     if(!panel.open||!board)return;
-    if(cleaner.open){e.stopImmediatePropagation();return}
+    if(cleaner.open||queueUI.confirming){e.stopImmediatePropagation();return}
     const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
     e.stopImmediatePropagation();
     if(e.isComposing||e.keyCode===229)return;
@@ -2286,7 +2318,7 @@ export async function createStudio(app,api) {
   window.addEventListener("paste",e=>{
     if(!panel.open)return;
     e.stopImmediatePropagation();
-    if(cleaner.open||!shade.hidden||!e.clipboardData)return;
+    if(cleaner.open||queueUI.confirming||!shade.hidden||!e.clipboardData)return;
     if(root.activeElement===prompt&&e.clipboardData.types.includes("text/plain")){
       e.preventDefault();prompt.pastePlain(e.clipboardData.getData("text/plain"));return;
     }

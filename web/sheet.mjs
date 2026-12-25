@@ -1,8 +1,8 @@
-import {buildPrompt} from "./recipes.mjs?v=studio14";
+import {buildPrompt} from "./recipes.mjs?v=studio20-image1";
 import {detectSheet,sheetPrompts} from "./sheet-prompt.mjs?v=studio14";
 
 export function sheetLayout(d){
-  if(!["txt2img","img2img"].includes(d.mode)||d.sheetMode==="off")return null;
+  if(!["txt2img","img2img"].includes(d.mode)||["off","scene"].includes(d.sheetMode))return null;
   if(d.sheetMode!=="on"&&!detectSheet(d.prompt))return null;
   const upscale=d.sheetSize==="8k"||(!["native","8k"].includes(d.sheetSize)&&/8\s*[kＫｋ]/i.test(d.prompt));
   return {width:upscale?7680:3840,height:upscale?3200:1600,upscale};
@@ -44,7 +44,7 @@ export function sheetGraph(options,layout){
   };
   const sample=(base,text,latent_image,amount)=>{
     const positive=node(base+14,"CLIPTextEncode",{clip:["11",0],text});
-    const negative=node(base+15,"ConditioningZeroOut",{conditioning:positive});
+    const negative=g[15].class_type==="CLIPTextEncode"?["15",0]:node(base+15,"ConditioningZeroOut",{conditioning:positive});
     const samples=node(base+17,"KSampler",{...g[17].inputs,positive,negative,latent_image,denoise:amount});
     return node(base+18,"VAEDecode",{vae:["12",0],samples});
   };

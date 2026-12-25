@@ -1,12 +1,24 @@
 # ComfyUI-InfiniteStudio · 无限画布
 
-**简体中文** · [English](README.en.md) · [English user guide](docs/USER-GUIDE.en.md) · [Agent prompts in English](docs/AGENT-PROMPTS.en.md)
+**简体中文** · [English](README.en.md) · [中文示例](docs/EXAMPLES.md) · [Examples in English](docs/EXAMPLES.en.md) · [下载最新版](https://github.com/minLaoGe/ComfyUI-InfiniteStudio/releases/latest)
 
 在 ComfyUI 里把角色、场景、提示词和镜头放在同一张画布上。拖线复用参考图和公共提示词，逐镜头控制生成，再按顺序合并视频。随时可返回原生工作流。
 
 **[复制 Agent 适配提示词](docs/AGENT-PROMPTS.md)** · [使用手册](使用说明.md) · [本机配置示例](models.example.json) · [GPL-3.0](LICENSE)
 
-![四图双镜头模板，两个场景和两个角色通过七条线连接到两个镜头](docs/canvas.png)
+## 先试一张画布
+
+点左上角画布名称，选择 **示例 · 雨巷茶馆**。把蓝色卡片的「暖黄灯光」改成「冷蓝天光」，右侧的茶馆全景和茶杯特写会一起更新。示例会新建独立画布，无需素材或模型，不会自动生成。
+
+![雨巷茶馆示例。一个共用前缀通过两条蓝线连接两个文生图节点](docs/teahouse.zh.png)
+
+**[跟做三个练习](docs/EXAMPLES.md)**　从前缀连线开始，接着用一张底图制作场景四视图，最后将两个镜头合成 8 秒短片。每一步都有可复制的提示词和核对方法。
+
+### v0.2.0 更新
+
+- 图片节点新增「详细参数」，可单独保存采样器、调度器、步数、CFG、Shift、负面提示词和重绘强度。
+- 图生图新增「场景四视图」。保留正面参考，分别控制右、后、左三个方向的提示词和重绘强度，队列显示各方向进度。
+- 等待任务可单独移除或批量清空。画布列表可直接删除指定画布。操作前会显示影响范围并要求确认。
 
 ## 快速安装
 
@@ -16,11 +28,11 @@
 git clone https://github.com/minLaoGe/ComfyUI-InfiniteStudio.git
 ```
 
-也可以下载 [ZIP](https://github.com/minLaoGe/ComfyUI-InfiniteStudio/archive/refs/heads/main.zip)，解压后将文件夹改名为 `ComfyUI-InfiniteStudio`。确认 `custom_nodes/ComfyUI-InfiniteStudio/__init__.py` 存在，中间没有多嵌套一层。
+也可在 [Releases](https://github.com/minLaoGe/ComfyUI-InfiniteStudio/releases/latest) 下载 `ComfyUI-InfiniteStudio-v*.zip`，把压缩包中的 `ComfyUI-InfiniteStudio` 文件夹解压到 `custom_nodes`。确认 `custom_nodes/ComfyUI-InfiniteStudio/__init__.py` 存在，中间没有多嵌套一层。
 
 1. 等当前任务完成，重启 ComfyUI，强制刷新浏览器。无需把文件复制到前端安装目录。
 2. 打开 [本机无限画布](http://127.0.0.1:8188/?infinite=1)，自定义端口请相应替换。也可从顶栏或原生画布的右键菜单进入。
-3. 点「四图双镜头」。这会新建独立画布，放入四个图位，连好两个镜头共七条线。空图位不会提交任务。点击图位添加素材，选中镜头编辑参数。
+3. 点画布名称打开「示例 · 雨巷茶馆」，或点「四图双镜头」新建带四个图位、两个镜头和七条连线的画布。点图位添加素材，选中镜头编辑参数。
 4. 在生成前检查下拉框里的模型版本。当前配方按用户操作提交到本机 ComfyUI 队列。`Ctrl + Enter` 也是生成快捷键。
 
 **让 Agent 帮你装**　把下面这段直接发给有本机权限的助手。详细版本包含安装、新模型适配和无渲染建板三套指令。
@@ -28,6 +40,10 @@ git clone https://github.com/minLaoGe/ComfyUI-InfiniteStudio.git
 ```text
 请读取 https://github.com/minLaoGe/ComfyUI-InfiniteStudio/blob/main/docs/AGENT-PROMPTS.md，执行第 1 节，安装并适配我本机现有的 ComfyUI。优先使用已配置的 MCP。检查本机模型和节点，用静态检查验证，保留我的画布和队列。不下载模型，不提交生成或合成任务。最后给我入口地址、可选配方、缺项和回滚方法。
 ```
+
+### 更新已有安装
+
+先备份下方列出的数据。在用 Git 安装的插件目录运行 `git status --short`。确认没有待保留的本地改动，再执行 `git pull --ff-only`。用 ZIP 安装时，先把旧插件移出 `custom_nodes`，解压新版并恢复 `web/models.local.json`。不要同时保留两份插件。等任务完成后重启 ComfyUI，按 Ctrl + F5 强制刷新。
 
 ## 功能和依赖
 
@@ -39,12 +55,13 @@ git clone https://github.com/minLaoGe/ComfyUI-InfiniteStudio.git
 | 素材库 | ComfyUI Assets 接口。若当前版本默认关闭，可检查启动参数 `--enable-assets`。本地文件也能直接拖入 |
 | 文生图、图生图 | Z-Image Turbo、匹配的 Qwen 编码器、AE 和 `lumina2` 支持 |
 | 角色四视角 | 图片配方及 [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) 的 `ColorToMask`、`GrowMaskWithBlur` |
+| 场景四视图 | 单张场景底图、图生图配方、`ImageStitch` 和 `ConditioningAverage`。可选的侧裁和模糊分别依赖 `ImageCrop` 和 `ImageBlur` |
 | 文生视频、首尾帧、多参考图、H3 原声 | 支持 MiniMax H3 的 ComfyUI、匹配的主模型与编码器、视频和音频 VAE，以及 KJNodes 的取帧、锐化等节点 |
 | H3 融合 INT8 | 额外需要 `H3SLAAttention`、`MiniMaxChunkFeedForward` 和匹配的计算后端。Ref2VA BF16 分支不使用 SLA |
 | 30 / 48 / 60 fps | H3 基于 24 fps 生成，按需使用 `FrameInterpolationModelLoader`、`FrameInterpolate` 和 `rife_v4.26.safetensors` 补帧，再精确取帧 |
 | 长镜头和合并 | 单镜头 1–30 秒，超过 15 秒分段。`InfiniteStudioSegment` 随插件注册，另需 `ConcatenateVideo`、`SaveVideo` 等节点及兼容的编码环境 |
 
-四视角默认将面部特写、正面、侧面和背面拼为 3840×1600。侧面与背面独立采样，服饰等细节可能有差异。8K 选项是两倍放大。其他版式如 16:9 带道具细节条需自定义工作流。
+角色四视角默认将面部特写、正面、侧面和背面拼为 3840×1600。侧面与背面独立采样，服饰等细节可能有差异。8K 选项是两倍放大。其他版式如 16:9 带道具细节条需自定义工作流。
 
 角色音色库可复用用户自己的录音。独立 Qwen 语音后端不随仓库发布，未检测到对应节点时隐藏该入口。H3 原声音轨不依赖它。请只使用有权使用的肖像、声音和素材。
 
@@ -55,14 +72,15 @@ git clone https://github.com/minLaoGe/ComfyUI-InfiniteStudio.git
 ```sh
 node tools/check.mjs --help
 node tools/check.mjs http://127.0.0.1:8188
-node tools/check.mjs http://127.0.0.1:8188 image-bf16 sheet-bf16 ref60-pruned_bf16
+node tools/check.mjs http://127.0.0.1:8188 image-bf16 sheet-bf16 scene-bf16 ref60-pruned_bf16
 ```
 
-检查器仅请求回环地址的 `/api/extensions` 和 `/api/object_info`，在内存中构建示例图，核对节点、必填输入、部分枚举及加载器菜单。它不提交任务，不读取个人画布。退出码 0 表示所选项通过，1 表示存在缺项，2 表示地址、配置或连接错误。默认检查所有预设，只运行你要用的子集也可以。
+检查器仅请求回环地址的 `/api/extensions` 和 `/api/object_info`，在内存中构建示例图，核对节点、必填输入、部分枚举及加载器菜单。它不提交任务，不读取个人画布。退出码 0 表示所选项通过，1 表示存在缺项，2 表示地址、配置或连接错误。默认检查所有预设，也可只检查需要的项目。相同入口地址重复出现时会提示检查静态副本，多个不同入口会导致检查失败。
 
 | 检查项前缀 | 内容 | 可选后缀 |
 | --- | --- | --- |
 | `image-` / `redraw-` / `sheet-` | 文生图、图生图、四视角 | `int8`、`bf16` |
+| `scene-` / `scene-crop-` | 场景四视图、附加侧裁和模糊的场景四视图 | `int8`、`bf16` |
 | `video-` / `frames-` | 文生视频、首尾帧 | `int8`、`pruned_bf16`、`bf16` |
 | `ref60-` / `long-` | 60 fps 多参考图、分段续接 | 同上 |
 | `join` | 视频合一 | 不加后缀 |
@@ -85,16 +103,17 @@ node tools/check.mjs http://127.0.0.1:8188 image-bf16 sheet-bf16 ref60-pruned_bf
 
 - 面向可信的单人本机实例。队列排序、清理和分段检查接口限本机访问。请勿直接向公网开放 ComfyUI。不同用户或实例共享素材目录时，避免使用清理功能。
 - 默认存档位于 `user/default/InfiniteStudio/boards.json`，媒体位于 `input/InfiniteStudio`、`output/InfiniteStudio`。备份布局 JSON 不含媒体。升级前请单独备份三处数据和模型映射，避免多个标签页同时编辑。
-- **永久清空会删除当前画布独占的媒体，无法撤销。** 仅移除插件时，先关服，将插件目录移出 `custom_nodes`，保留上述数据即可。清理只检查当前画布存档里的引用，无法识别其他工具的外部引用。
+- **「清空等待」影响当前 ComfyUI 服务的全部等待任务，包括原生工作流。** 只想移除一项时请点该行的「删除」。
+- **清空或删除画布会永久删除该画布独占的媒体，无法撤销。** 仅移除插件时，先关服，将插件目录移出 `custom_nodes`，保留上述数据即可。清理只检查当前画布存档里的引用，无法识别其他工具的外部引用。
 - 只需同源连接本机 ComfyUI。首次打开为空白画布。仓库不包含私人项目、工作流数据、模型、第三方插件或本机启动器。
 
 ## 开发与验证
 
 ```sh
-node --test tests/graphs.test.mjs
+node --test tests/*.test.mjs
 ```
 
-入口为 `web/infinite.js`，界面在 `web/studio.mjs`，连线在 `web/flow.mjs`，生成配方在 `web/recipes.mjs`，模型映射在 `web/models.mjs`，四视角和分段分别在 `web/sheet.mjs`、`web/timing.mjs`。Python 负责注册节点、分段保存和本机管理接口。
+入口为 `web/infinite.js`，界面在 `web/studio.mjs`，连线在 `web/flow.mjs`，生成配方在 `web/recipes.mjs`，模型映射在 `web/models.mjs`，场景和角色分别在 `web/scene-views.mjs`、`web/sheet.mjs`，视频分段在 `web/timing.mjs`。Python 负责注册节点、分段保存和本机管理接口。
 
 首版在 Windows、ComfyUI 0.49.0 和 KJNodes 1.5.6 的隔离环境中检查过插件加载、模板连线、存档恢复和配方结构。未进行 GPU 实际推理测试。不同 ComfyUI 版本的模型加载器、视频 API 和队列实现可能变化。
 

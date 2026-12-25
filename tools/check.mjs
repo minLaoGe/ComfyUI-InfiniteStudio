@@ -14,6 +14,9 @@ for (const {id} of imageModels) {
   add('image-'+id,'txt2img',{imageModel:id})
   add('redraw-'+id,'img2img',{imageModel:id,images:['sample.png']})
   add('sheet-'+id,'img2img',{imageModel:id,images:['sample.png'],sheetMode:'on'})
+  const scene = {imageModel:id, images:['sample.png'], sheetMode:'scene'}
+  add('scene-'+id,'img2img',scene)
+  add('scene-crop-'+id,'img2img',{...scene, viewCrop:'sides', viewBlur:'2'})
 }
 for (const {id} of videoModels) {
   add('video-'+id,'txt2video',{videoModel:id})
@@ -48,9 +51,11 @@ async function run() {
     return r.json()
   }
   const [info,extensions] = await Promise.all([get('/api/object_info'),get('/api/extensions')])
-  const entries = extensions.filter(p=>p.endsWith('/infinite.js'))
-  const loaded = entries.length===1 && !!info.InfiniteStudioSegment
-  console.log('InfiniteStudio 前端入口数 '+entries.length+'，分段节点 '+(info.InfiniteStudioSegment?'已加载':'未加载'))
+  const paths = extensions.filter(p=>p.endsWith('/infinite.js'))
+  const entries = new Set(paths)
+  const loaded = entries.size===1 && !!info.InfiniteStudioSegment
+  console.log('InfiniteStudio 独立前端入口数 '+entries.size+'，分段节点 '+(info.InfiniteStudioSegment?'已加载':'未加载'))
+  if (entries.size < paths.length) console.warn('提示：同一个前端入口被重复列出，请检查是否存在多余的静态副本。')
   let passed = 0
   for (const key of checks) {
     const graph=probes.get(key)()

@@ -1,8 +1,14 @@
 # InfiniteStudio user guide
 
-**English** · [简体中文](../使用说明.md) · [Installation and requirements](../README.en.md) · [Agent prompts](AGENT-PROMPTS.en.md)
+**English** · [简体中文](../使用说明.md) · [Installation and requirements](../README.en.md) · [Examples](EXAMPLES.en.md) · [中文示例](EXAMPLES.md) · [Agent prompts](AGENT-PROMPTS.en.md)
 
 Open **无限画布** from the ComfyUI toolbar or right-click menu. Alternatively, append `?infinite=1` to the homepage URL. Select **返回工作流** at the top right to return to the original graph. The Chinese labels below match the controls in the plugin.
+
+[Shared prompts](#use-a-shared-prefix) · [Image settings](#adjust-image-settings) · [Character views](#get-four-views-of-a-character) · [Scene views](#get-four-views-of-a-scene) · [Voices and music](#assign-voices-and-optional-background-audio) · [Queue](#monitor-resume-and-join) · [Joining clips](#join-separate-clips) · [Backup and cleanup](#back-up-and-clear-a-board)
+
+## Start with the built-in example
+
+Click the board title at the top left and select **Example · Rainy Teahouse** or **示例 · 雨巷茶馆**. Each creates a separate board with one shared prompt prefix, two text-to-image nodes and two blue wires. Change the lighting description on the blue card and watch both previews update. Wait for **已保存** (Saved), then refresh to check that the change and both wires persist. Opening the example needs no media files and queues no jobs. See [worked examples](EXAMPLES.en.md) for more exercises.
 
 ## Make a two-shot board
 
@@ -10,7 +16,7 @@ Open **无限画布** from the ComfyUI toolbar or right-click menu. Alternativel
 
 1. Click **四图双镜头** (Four images, two shots). This creates a separate board. If you select one to four images first, they populate the slots.
 2. The left column contains **场景 A** and **场景 B** (scenes), then **角色 A** and **角色 B** (characters). Click **选择图片** to add a file or drag one in from **素材库** (Asset library).
-3. Follow the seven wires. Shot A uses all four images. Shot B uses scene B and both characters. Select each shot and write its prompt in the bottom editor. Set its dimensions, duration, rate and seed independently.
+3. Follow the seven wires. Shot A uses all four images. Shot B uses scene B and both characters. If lines are hidden, click the chain icon on the left and press `F` to fit the board. Select each shot and write its prompt in the bottom editor. Set its dimensions, duration, rate and seed independently.
 4. Wait for **已保存** (Saved). Refresh to verify the board, even if the slots are still empty. To add another shot with the same inputs, select a shot and click **复制分支** (Duplicate branch).
 5. When you are ready to render, check the model files and click **生成** (Generate) on the intended shot. A short 1152 × 640, 3-second, 24 fps clip is a useful first test. A completed video also creates a final-frame card you can reuse for the next shot.
 
@@ -63,10 +69,22 @@ Choose a Z-Image Turbo preset above the prompt. **老版 · INT8 + FP8** is the 
 
 For image-to-image, type **@** or select **@ 底图** and pick a thumbnail. Picking an image in text-to-image switches the mode. Select the thumbnail again to replace the source while retaining the seed, size, notes and redraw strength. A higher **重绘** value usually permits larger changes.
 
-### Get four views in one image
+### Adjust image settings
+
+Click **详细参数** (Details) on the image node or the sliders icon above the prompt. Choose **输出布局** (Output layout). To compare settings, fix the seed and change one parameter at a time.
+
+| Parameter | Default | What to try |
+| --- | --- | --- |
+| Steps, sampler and scheduler | 8, `res_multistep`, `simple` | Choices reflect your local KSampler. More steps increase sampling time. |
+| CFG and Shift | 1 and 3 | Standard sampling skips negative guidance at CFG 1. To test **负面提示词** (Negative prompt), raise CFG slightly above 1. |
+| 重绘强度 (Redraw strength) | 65% | Lower values generally preserve more of the source. Scene views have separate strengths for each direction. |
+
+**恢复默认** (Reset) restores sampling and redraw settings. It preserves the model, dimensions, seed and prompt text, including negative and directional prompts. Clear the text fields separately when needed.
+
+### Get four views of a character
 
 1. Start with text alone or select one centered front-facing reference on white. For a headshot, choose **底图为正面头像**. For a full body with the entire head and both feet visible, choose **底图为正面全身**.
-2. **For English prompts, select 四视角设定图 manually.** The automatic layout detector recognizes Chinese descriptions. Check that **四视角 · 特写 / 正面 / 侧面 / 背面** appears below the prompt before generating. Choose **普通单图** for a single image.
+2. **For English prompts, select 角色四视角 (Character views) manually.** The automatic layout detector recognizes Chinese descriptions. Check that **四视角 · 特写 / 正面 / 侧面 / 背面** appears below the prompt before generating. Choose **普通单图** for a single image.
 3. Describe age, face, hair, clothing and footwear. Avoid directions that force every view to face the camera. To select the photographic template explicitly, include `采用真人摄影`. The built-in sheet prompt defaults to a stylized 3D look.
 4. The final white sheet places a face close-up on the left and front, profile and back views on the right. The close-up and front view share the refined face. Profile and back use separate samples with the same description and seed. Inspect garment details and hair for differences.
 5. Native layout is 3840 × 1600. **8K 放大** doubles it to 7680 × 3200. **自动尺寸** also selects this upscale if the text mentions 8K. Keep the same seed and inputs for repeatability.
@@ -76,6 +94,21 @@ Example subject for manual four-view mode
 ```text
 A 28-year-old ceramic artist with a square chin and a slightly raised left eyebrow. Black hair tied with a blue cloth. Short linen jacket, ochre apron, wide trousers and black cloth shoes. White studio background.
 ```
+
+### Get four views of a scene
+
+1. Add one scene image, ideally 16:9 landscape. Drag from **+** on the right edge of the image to empty space and select **图生图** (Image to image) to create a node. Choose **场景四视图** (Scene views) in the layout menu. This mode needs one source image.
+2. In the main prompt, describe what stays the same, such as “An empty pottery studio, pale wood furniture, gray brick floor, soft morning light.” Click **四视图参数** (View settings) and expand **右、后、左提示词** (Right, back, left prompts). Try “a row of jars against the wall” on the right, “a blue curtain across the entrance” behind the camera and “a workbench under a wide window” on the left. Blank fields use the main prompt plus a built-in direction.
+3. Start with 65% redraw strength for the right, 75% for the back and 65% for the left. If a view repeats the front composition, raise its strength. Lower it if objects change too much. **方向权重** (Direction weight) starts at 65% directional guidance and 35% main prompt. Set it to 0% to use only the main prompt.
+4. **参考图裁切** (Reference crop) defaults to the full reference. **左右等比取景** takes a matching crop from each side for the side views. **旧版侧裁拉伸** reproduces older stretched crops. Blur radius 0 disables blur. Direction seeds increment by default. Choose **三个方向相同** to reuse one seed for all three.
+5. Check for **场景四视图 · 1536×864** before clicking **生成**. The queue tracks three redraws, assembly and saving. You get one image with four 768 × 432 tiles.
+
+| Left column | Right column |
+| --- | --- |
+| Front 0°, resized source with no sampling | Right 90° |
+| Left 270° | Back 180° |
+
+The model infers the other three views. Compare doors, objects and light across tiles for continuity. If nodes are missing, check `ImageStitch` and `ConditioningAverage`, plus `ImageCrop` for side cropping and `ImageBlur` for blur.
 
 ## Set up a video shot
 
@@ -87,7 +120,9 @@ Choose the preset above the prompt. Each shot and its segments keep the settings
 | 剪枝版 · BF16 | Pruned Ref2VA model with the BF16 text encoder. Select it only if you have the pruned weights. |
 | 原版 · 双 BF16 | Original Ref2VA with Qwen3-VL 32B BF16. Choose 10, 14 or 20 steps for preview, balanced or full sampling. The default is 14. |
 
-Use the sliders icon to adjust quality. Fewer steps reduce sampling time. Loading and decoding still take time. Under **视频细节**, **清晰** applies adaptive sharpening before interpolation. Choose **轻柔** for gentler edges or **关闭** to disable it. Set landscape or portrait dimensions in the menu. Writing a resolution in the prompt does not change the actual size.
+Click **画质** on a video node or use the sliders icon. Fused INT8 lets you adjust steps and attention. Both BF16 presets offer 10, 14 or 20 steps. **套用高清** (Apply high quality) selects eight dense steps for INT8 or 20 steps for BF16 and keeps the duration, frame rate and audio track settings.
+
+Under **视频细节**, **清晰** applies adaptive sharpening before interpolation. Choose **轻柔** for gentler edges or **关闭** to disable it. Set landscape or portrait dimensions in the menu. Writing a resolution in the prompt does not change the actual size.
 
 ### Bind references and set timing
 
@@ -96,27 +131,43 @@ Use the sliders icon to adjust quality. Fewer steps reduce sampling time. Loadin
 - Choose **展开** to enlarge the editor. Drag the top handle to adjust height. Press Esc or click **收起** to collapse.
 - Enter 1–30 seconds, including fractional seconds. Set 24, 30, 48 or 60 fps. The canvas calculates frame count. New shots default to 1152 × 640 at 24 fps. Existing shots retain their dimensions and rate.
 - H3 works at 24 fps. Higher rates use interpolation as needed. Ordinary shots sample by time. Shots with first and last frames preserve both endpoints.
-- Shots longer than 15 seconds split automatically. A 20-second shot becomes 15 seconds plus 5 seconds. The first segment's tail guides the next segment. Reference mode keeps all reference images. A requested ending frame applies to the last segment only. Check for visible transitions.
+- Shots longer than 15 seconds split automatically. A 20-second shot becomes 15 seconds plus 5 seconds. The first segment's tail guides the next segment. Reference mode keeps all reference images. A requested ending frame applies to the last segment only. Segmented videos support automatic encoding or CRF 10. Check for visible transitions.
 
 ## Assign voices and optional background audio
 
-Unassigned speakers use H3's own voices. To request dialogue, bind a character and include a line such as `@Actor says <d>We're here.</d>`. An @ mention alone does not assign a voice sample. Check **角色音色库** for samples already assigned to the same character name.
+**A recording assigned to a shot takes priority over the board's voice library. H3 supplies the voice when neither is assigned.** To request dialogue, bind a character and include a line such as `@Actor says <d>We're here.</d>`. Only use voices and music you have permission to use.
+
+### Share a voice across shots
+
+1. Name the character image. Open **角色音色库** (Character voice library) and choose that name. Under **样音来源**, choose an existing recording or video, or click **导入音频或视频** to import a file. Select 1–12 seconds from the track. A clean 3–6 second passage is a useful starting point.
+2. Preview and click **绑定到当前画布** (Bind to this board). Reference-video shots using that image name on the same board inherit the sample. Look for **全局 ✓** next to the character. Recheck matches after a rename.
+3. Choose **本镜关闭** to use the H3 default in one shot or **恢复跟随** to resume the shared voice. **解除绑定** removes the board-wide binding and keeps manual shot assignments.
+
+### Assign one shot's audio
 
 1. Open the microphone or **+ → 录音素材**. Record or import a single speaker, preview the audio, name it and choose **保存录音卡**. A clean 3–6 second sample usually works well. The tool uses up to the first 12 seconds.
 2. Drag **+** from the recording to the shot. Text-to-video and keyframe video each accept one speaker sample. Keyframe inputs remain available.
-3. A single character reference can be assigned automatically. For multiple characters, drop onto a thumbnail or select a target next to the recording. Up to three samples can be attached per reference shot. Solid purple means assigned. Dashed purple means a target is still needed. Reuse a recording across shots if appropriate.
-4. Double-click a purple wire to disconnect it. In **音色 / BGM**, choose **MiniMax H3 默认音色** and save to restore the default. Review any shared voice assignment for this character.
-5. To mix a track you have rights to use, open **背景音乐**, choose the file, preview, adjust volume and click **保存音乐**. The source audio remains. Longer tracks use the first 30 seconds and shorter ones loop across segments. For H3-only audio, leave samples and background audio unassigned.
+3. A single character reference can be assigned automatically. For multiple characters, drop onto a thumbnail or select a target next to the recording. Each reference shot accepts up to three voices across shared and manual assignments.
+4. Double-click a solid purple wire to remove a manual assignment. A matching library voice can take effect again. Dashed purple can indicate an inherited sample or a recording still awaiting a target. Check **全局 ✓** on the character and the selector next to the recording. An unassigned clip stays unused.
+5. Open **音色 / BGM** and select **背景音乐**. Choose the file, preview it, adjust volume and click **保存音乐**. The mix retains source audio. Longer tracks use the first 30 seconds and shorter ones loop across segments. Selecting **静音** under **成片音轨** skips both original audio and mixing.
+
+The optional **声音生成** (Speech generation) control appears only with a compatible speech backend installed separately. H3 can generate audio independently.
 
 ## Monitor, resume and join
 
 Open **队列** to see running and pending jobs. You can move a waiting canvas job to the top, up, down or to the bottom. Running jobs keep their position.
 
-- **进行中** shows sampling steps, segment and stage. Progress is an estimate because interpolation, saving and encoding take different amounts of time.
+- **进行中** shows sampling steps, segment and stage. Character sheets track four sampling passes. Scene views track the three new views, then assembly and saving. Percentages estimate progress. Individual stages can take very different amounts of time.
+- Use **删除** on one waiting task to remove it. **清空等待** selects pending jobs from every board and ordinary workflow on this ComfyUI server. **取消** (Cancel) has initial focus. Press Esc to exit or check the count and click **确定删除**. Only selected jobs still pending are removed. Running jobs, completed results and later arrivals remain.
 - **强制中断** followed by **确认中断** asks ComfyUI to stop the selected running task. Pending jobs stay in the queue. The current operation may take time to stop.
 - **已完成** lets you search by board, asset name or prompt, locate an item, preview it, download it or copy its prompt. Older records may lack a completion time.
 - A segmented job queues its segments and final join together. After **已保存**, you can close the browser while leaving ComfyUI running. If the job fails, select the task and choose **继续生成** to resume after the last complete consecutive checkpoint. Joined filenames include `_joined`.
-- To edit separate clips, create **视频合一**, connect ready videos or shot cards, and verify order and compatibility before starting the join. **接入全部镜头** adds the board's video shots or, if there are none, independent video clips. A shot connection follows the latest result. Connecting a video file pins that version. Use **自动排序** to sort by shot number or the arrows to reorder clips. **合成视频** starts the MP4 join and keeps the originals.
+
+### Join separate clips
+
+1. Choose **+ → 视频合一** (Join videos) and connect video files or video-generation nodes. A file pins a specific version. A shot node uses its latest result at submission.
+2. **接入全部镜头** adds the board's video shots or, if there are none, independent clips. **自动排序** uses shot numbers when all inputs are numbered. Otherwise it sorts top to bottom, then left to right. Use **↑** and **↓** to reorder or **×** to remove an input.
+3. Connect 2–100 compatible clips with matching dimensions. Click each title to preview it. Wait until **待生成** (Awaiting generation) or **生成中** (Generating) clears, then click **合成视频** to create an MP4. The join keeps source audio and the original files.
 
 ## Back up and clear a board
 
@@ -131,6 +182,13 @@ Default locations are relative to the ComfyUI data directory. Custom directories
 
 Boards save automatically. Avoid editing the same board in two tabs. Open the board menu and choose **备份布局 JSON** to export layout and references. Back up the media folders separately. If you move files, add them again from the library.
 
-**Permanent cleanup bypasses the recycle bin.** Wait for active tasks to finish. Open the board menu, select **清空当前画布…** and check the board name, cards, history and file counts. Choose **取消** or press Esc to cancel.
+**Clearing or deleting a board permanently deletes its exclusive media and bypasses the recycle bin.** To remove a card while keeping its file, select the card and press Delete. Before permanent cleanup, back up both the layout and media. Wait for the board's jobs to finish or remove its pending tasks individually.
 
-**确定永久清空** clears cards, wires, prompts, generation records and undo history. It also deletes media exclusive to that board under the InfiniteStudio input and output directories. **同时删除这张画布** removes the board itself. Deleting the last board creates a blank one. Files referenced by other boards in the same store, external originals, unreferenced assets, separate backups and ComfyUI's global history remain. The cleanup check cannot see references from other applications or user stores.
+| Goal | Board menu action |
+| --- | --- |
+| Keep the board name and clear its contents | Select **清空当前画布…** and leave **同时删除这张画布** unchecked. |
+| Delete an entire board | Click **删除** next to its name, even if another board is open. Alternatively, check **同时删除这张画布** when clearing the active board. |
+
+**取消** (Cancel) has initial focus. Check the board name, card count, history and file counts before choosing **确定永久清空** or **确定永久删除画布**. Press Esc to cancel. Deleting the last board creates a blank one.
+
+Both operations remove the target board's cards, wires, prompts, generation records and undo history. Files under `input/InfiniteStudio` and `output/InfiniteStudio` used exclusively by the target board and its records are deleted. Media shared with other boards in the same store, external originals, separate backups and ComfyUI's global history remain. The check cannot see references from other applications or user stores. Avoid cleanup if they share the same media folders.

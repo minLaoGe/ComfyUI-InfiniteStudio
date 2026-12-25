@@ -72,8 +72,39 @@ export const imageModels = [
 // Older boards have no model key. Never accept a filename from a saved draft.
 export const imageModelFor = id => imageModels.find(m => m.id === id) ?? imageModels[0]
 
-function imageGraph({ mode, prompt, seed, width, height, image, denoise, imageModel }) {
+export const imageDefaults = Object.freeze({
+  imageSteps: '8', imageCfg: '1', imageShift: '3', imageSampler: 'res_multistep',
+  imageScheduler: 'simple', negative: ''
+})
+
+export function imageTuning(options = {}) {
+  const value = key => options[key] ?? imageDefaults[key]
+  const numeric = (key, label, min, max, integer = false) => {
+    const raw = value(key)
+    const n = Number(raw)
+    if (!['number','string'].includes(typeof raw) || !String(raw).trim() || !Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) {
+      throw Error(label + '应为 ' + min + ' 至 ' + max + (integer ? ' 的整数' : ' 之间的数值'))
+    }
+    return n
+  }
+  const choice = (key, label) => {
+    const name = value(key)
+    if (typeof name !== 'string' || !/^[a-zA-Z0-9_+.-]+$/.test(name)) throw Error('请选择有效的' + label)
+    return name
+  }
+  return {
+    steps: numeric('imageSteps', '图片采样步数', 1, 10000, true),
+    cfg: numeric('imageCfg', 'CFG', 0, 100),
+    shift: numeric('imageShift', '采样偏移', 0, 100),
+    sampler_name: choice('imageSampler', '采样器'),
+    scheduler: choice('imageScheduler', '调度器'),
+    negative: String(value('negative')).trim()
+  }
+}
+
+function imageGraph({ mode, prompt, seed, width, height, image, denoise, imageModel, tuning }) {
   const { unet, encoder } = imageModelFor(imageModel)
+  const { shift, steps, cfg, sampler_name, scheduler, negative } = tuning
   const redraw = mode === 'img2img'
   if (redraw && !(denoise >= 0 && denoise <= 1)) {
     throw new Error('重绘强度应在 0 到 1 之间')
@@ -82,15 +113,16 @@ function imageGraph({ mode, prompt, seed, width, height, image, denoise, imageMo
     10: node('UNETLoader', { unet_name: unet, weight_dtype: 'default' }),
     11: node('CLIPLoader', { clip_name: encoder, type: 'lumina2', device: 'default' }),
     12: node('VAELoader', { vae_name: 'ae.safetensors' }),
-    13: node('ModelSamplingAuraFlow', { model: output(10), shift: 3, sampling: 'flow' }),
+    13: node('ModelSamplingAuraFlow', { model: output(10), shift, sampling: 'flow' }),
     14: node('CLIPTextEncode', { clip: output(11), text: prompt }),
-    15: node('ConditioningZeroOut', { conditioning: output(14) }),
+    15: negative ? node('CLIPTextEncode', { clip: output(11), text: negative })
+      : node('ConditioningZeroOut', { conditioning: output(14) }),
     16: redraw
       ? node('VAEEncode', { pixels: output(5), vae: output(12) })
       : node('EmptySD3LatentImage', { width, height, batch_size: 1 }),
     17: node('KSampler', {
       model: output(13), positive: output(14), negative: output(15), latent_image: output(16),
-      seed, steps: 8, cfg: 1, sampler_name: 'res_multistep', scheduler: 'simple',
+      seed, steps, cfg, sampler_name, scheduler,
       denoise: redraw ? denoise : 1
     }),
     18: node('VAEDecode', { samples: output(17), vae: output(12) }),
@@ -374,6 +406,7 @@ export function buildJoin(paths, mode) {
  */
 export function buildPrompt({
   mode, prompt, sound = '', seed = Math.floor(Math.random() * 2 ** 32),
+  imageSteps, imageCfg, imageShift, imageSampler, imageScheduler, negative,
   width = 832, height = 480, seconds = 5, fps, frames, guide, imageModel, videoModel, bf16Steps, detail, frameTiming, image, images = [], imageNames = [], voices = [], denoise = 0.65, quality = 'max', h3Prompt,
   tuneSteps, tuneAttention, tuneReference, tuneSharpen, tuneCrf
 }) {
@@ -401,5 +434,6 @@ export function buildPrompt({
     ? videoGraph({ ...params, prompt: h3Prompt?.trim() || params.prompt, videoModel, detail, frameTiming,
       tuning: videoTuning({ quality, videoModel, bf16Steps, detail, tuneSteps, tuneAttention, tuneReference, tuneSharpen, tuneCrf }),
       images: sources, names, voices: speakers, sound: String(sound ?? '').trim(), seconds: Number(seconds), fps, frames, guide })
-    : imageGraph({ ...params, imageModel, image: sources[0], denoise: Number(denoise) })
+    : imageGraph({ ...params, imageModel, image: sources[0], denoise: Number(denoise),
+      tuning: imageTuning({ imageSteps, imageCfg, imageShift, imageSampler, imageScheduler, negative }) })
 }

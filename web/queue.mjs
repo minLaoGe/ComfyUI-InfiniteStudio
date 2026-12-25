@@ -1,9 +1,9 @@
-import {queueProgress} from "./progress.mjs?v=studio8";
+import {queueProgress} from "./progress.mjs?v=studio20-image1";
 
 export function sortQueue(rows){
   return rows.slice().sort((a,b)=>Number(a[0])-Number(b[0])||(a[1]<b[1]?-1:a[1]>b[1]?1:0));
 }
-export function queuePanel({root,api,request,notify,find,go,active,copyButton,getCompleted=()=>[],onResult=()=>{},onInterrupt=()=>{}}){
+export function queuePanel({root,api,request,notify,find,go,active,copyButton,getCompleted=()=>[],onResult=()=>{},onInterrupt=()=>{},onDequeue=()=>{}}){
   const q=s=>root.querySelector(s),panel=q("#queuePanel"),rows=q("#queueRows"),note=q("#queueNote");
   const create=(tag,text,cls)=>{
     const el=panel.ownerDocument.createElement(tag);
@@ -21,9 +21,61 @@ export function queuePanel({root,api,request,notify,find,go,active,copyButton,ge
   tabs.append(liveTab,doneTab);note.before(tabs,search);
   const pageSize=16;
   let busy=false,timer,lastKey="",completed=false,limit=pageSize;
+  const clear=create("button","清空等待");
+  clear.id="clearPending";clear.disabled=true;
+  clear.title="删除 ComfyUI 中所有尚未开始的任务";
+  q('[data-do=reloadQueue]').before(clear);
+  const confirmation=create("dialog"),heading=create("strong"),summary=create("p"),actions=create("div",null,"row");
+  confirmation.id="queueConfirm";heading.id="queueConfirmTitle";summary.id="queueConfirmText";
+  confirmation.setAttribute("aria-labelledby",heading.id);
+  confirmation.setAttribute("aria-describedby",summary.id);
+  const cancel=create("button","取消"),confirm=create("button","确定删除");
+  cancel.autofocus=true;confirm.id="confirmDequeue";
+  actions.append(create("span",null,"fill"),cancel,confirm);
+  confirmation.append(heading,summary,actions);root.append(confirmation);
+  const removed=new Set();
+  let waiting=[],selection=[];
+  function ask(ids,title){
+    if(!ids.length||busy||confirmation.open)return;
+    selection=ids.slice();
+    heading.textContent=title;
+    summary.textContent="将从 ComfyUI 队列删除所选的 "+selection.length+" 个等待任务。正在运行的任务、已完成的作品和之后加入的任务都会保留。";
+    confirm.textContent="确定删除 "+selection.length+" 项";
+    confirmation.showModal();
+  }
+  clear.onclick=()=>ask(waiting,"清空全部等待任务？");
+  cancel.onclick=()=>confirmation.close();
+  confirmation.oncancel=e=>{if(busy)e.preventDefault()};
+  confirm.onclick=async()=>{
+    if(busy||!confirmation.open)return;
+    busy=true;confirm.disabled=cancel.disabled=true;
+    try{
+      const before=await request("/queue");
+      const pending=new Set(before.queue_pending.map(row=>row[1]));
+      const ids=selection.filter(id=>pending.has(id));
+      if(!ids.length){notify("所选任务已不在等待队列中");return}
+      for(const id of ids)if(find(id))removed.add(id);
+      // ComfyUI only looks in its pending heap for these IDs. Never interrupt a job that started meanwhile.
+      const response=await api.fetchApi("/queue",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({delete:ids})});
+      if(!response.ok)throw new Error("队列操作失败");
+      const after=await request("/queue");
+      const remaining=new Set([...after.queue_running,...after.queue_pending].map(row=>row[1]));
+      for(const id of ids)if(remaining.has(id))removed.delete(id);
+      display(after);
+      const count=ids.filter(id=>!remaining.has(id)).length;
+      notify(count?"已移除 "+count+" 个等待任务":"所选任务已开始，未删除");
+      onDequeue();
+    }catch(e){
+      notify("无法确认删除结果，请刷新队列核对",5500);
+    }finally{
+      busy=false;confirm.disabled=cancel.disabled=false;
+      confirmation.close();await refresh();
+    }
+  };
   function setView(done){
     completed=done;lastKey="";limit=pageSize;rows.replaceChildren();rows.scrollTop=0;
     search.hidden=!done;
+    clear.hidden=done;
     liveTab.setAttribute("aria-pressed",String(!done));
     doneTab.setAttribute("aria-pressed",String(done));
     note.textContent=done?"":"正在读取队列…";
@@ -151,6 +203,10 @@ export function queuePanel({root,api,request,notify,find,go,active,copyButton,ge
   }
   function display(queue){
     const pending=sortQueue(queue.queue_pending),running=queue.queue_running;
+    waiting=pending.map(row=>row[1]).filter(id=>typeof id==="string"&&id);
+    clear.disabled=!waiting.length;
+    clear.textContent=waiting.length?"清空等待 ("+waiting.length+")":"清空等待";
+    for(const row of running)removed.delete(row[1]);
     q("#queueCount").textContent=String(running.length+pending.length);
     progress.sync(running);
     if(panel.hidden)return;
@@ -194,6 +250,12 @@ export function queuePanel({root,api,request,notify,find,go,active,copyButton,ge
           controls.append(button);
         }
       }
+      if(!live&&typeof id==="string"&&id){
+        const remove=create("button","删除","deletePending");
+        remove.title="删除这条等待任务";
+        remove.onclick=()=>ask([id],"删除第 "+(i+1)+" 个等待任务？");
+        controls.append(remove);
+      }
       if(controls.childElementCount)el.append(controls);
       rows.append(el);
     }
@@ -224,5 +286,6 @@ export function queuePanel({root,api,request,notify,find,go,active,copyButton,ge
     if(n===0)progress.sync([]);
     if(active()&&!panel.hidden)refresh();
   });
-  return {refresh,toggle,hide,display,isStopping,checkpoint:progress.checkpoint};
+  return {refresh,toggle,hide,display,isStopping,checkpoint:progress.checkpoint,
+    get confirming(){return confirmation.open},takeRemoved:id=>removed.delete(id)};
 }

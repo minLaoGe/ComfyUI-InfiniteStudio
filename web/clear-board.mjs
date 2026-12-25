@@ -17,14 +17,30 @@ export function boardCleaner({root,request,notify,flush,current,ready,changed,bu
   clearBox.oncancel=e=>{if(clearing)e.preventDefault()};
   clearBox.onclose=()=>{confirmClear.onclick=null;$("main").focus({preventScroll:true})};
   removeBoard.onchange=()=>{confirmClear.textContent=removeBoard.checked?"确定永久删除画布":"确定永久清空"};
-  async function clearBoard(){
+  function row(target,pick,trash){
+    const el=document.createElement("div"),remove=document.createElement("button");
+    el.className="boardChoice";
+    pick.title=target.title;
+    const title=document.createElement("span");
+    title.textContent=pick.textContent;pick.replaceChildren(title);
+    remove.type="button";remove.dataset.deleteBoard=target.id;
+    remove.title="删除画布「"+target.title+"」";
+    remove.setAttribute("aria-label",remove.title);
+    remove.innerHTML=trash+"删除";
+    remove.onclick=()=>clearBoard(target).catch(e=>notify(e.message));
+    el.append(pick,remove);
+    return el;
+  }
+  async function clearBoard(selected){
     $("#boards").hidden=true;
-    if(busy())return notify("当前画布有任务正在提交或生成，请等待完成后再清空");
+    const {state,board:active}=current(),target=selected||active;
+    if(busy(target))return notify("这张画布有任务正在提交或生成，请等待完成后再操作");
     if(!ready())return notify("请等画布保存完成。如有其他页面改动，请先刷新。");
     await flush();
     if(!ready()||changed())return notify("请先确认画布已保存");
     if(clearBox.open)return;
-    const {state,board:target}=current(),revision=state.revision;
+    if(!state.boards.includes(target)||active!==current().board)return notify("画布已变化，请重新选择");
+    const revision=state.revision;
     const call=(action,extra={})=>request("/infinite-studio/clear-board",{
       method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({action,boardId:target.id,revision,...extra})
@@ -32,7 +48,9 @@ export function boardCleaner({root,request,notify,flush,current,ready,changed,bu
     const summary=$("#clearSummary");
     $("#clearName").textContent=target.title;
     summary.textContent="正在核对素材和生成记录…";
-    removeBoard.checked=false;removeBoard.onchange();
+    $("#clearHeading").textContent=selected?"确定永久删除这张画布？":"要清空当前画布吗？";
+    removeBoard.closest("label").hidden=!!selected;
+    removeBoard.checked=!!selected;removeBoard.onchange();
     confirmClear.disabled=true;
     clearBox.showModal();
     const token=crypto.randomUUID();clearBox.dataset.token=token;
@@ -46,7 +64,7 @@ export function boardCleaner({root,request,notify,flush,current,ready,changed,bu
       confirmClear.onclick=async()=>{
         if(clearing)return;
         confirmClear.disabled=true;
-        if(!ready()||changed()||busy()||state.revision!==revision||current().board!==target){
+        if(!ready()||changed()||busy(target)||state.revision!==revision||current().board!==active){
           summary.textContent="画布已变化，请取消后重新确认。";return;
         }
         clearing=true;cancelClear.disabled=removeBoard.disabled=true;
@@ -56,9 +74,10 @@ export function boardCleaner({root,request,notify,flush,current,ready,changed,bu
           // Preserve live job objects on other boards while the queue is polling.
           const others=state.boards.filter(b=>b!==target);
           state.boards=result.state.boards.map(b=>others.find(other=>other.id===b.id)||b);
-          state.active=result.state.active;state.revision=result.state.revision;
+          state.active=active===target?result.state.active:active.id;
+          state.revision=result.state.revision;
           state.finished=(state.finished||[]).filter(r=>r.boardId!==target.id);
-          applied(state.boards.find(b=>b.id===state.active));
+          applied(state.boards.find(b=>b.id===state.active),state.active!==result.state.active);
           clearBox.close();
           notify(result.failed?"画布已清空，有 "+result.failed+" 个素材文件未能删除":(removeBoard.checked?"已删除画布":"已清空画布")+" · 已永久删除 "+plan.files+" 个素材文件");
         }catch(e){
@@ -71,5 +90,5 @@ export function boardCleaner({root,request,notify,flush,current,ready,changed,bu
       if(clearBox.dataset.token===token)summary.textContent=e.status===404?"请重启 ComfyUI 以启用画布清理功能。":e.message;
     }
   }
-  return {show:clearBoard,get open(){return clearBox.open},get clearing(){return clearing}};
+  return {show:clearBoard,row,get open(){return clearBox.open},get clearing(){return clearing}};
 }
