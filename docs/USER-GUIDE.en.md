@@ -108,6 +108,12 @@ Unassigned speakers use H3's own voices. To request dialogue, bind a character a
 4. Double-click a purple wire to disconnect it. In **音色 / BGM**, choose **MiniMax H3 默认音色** and save to restore the default. Review any shared voice assignment for this character.
 5. To mix a track you have rights to use, open **背景音乐**, choose the file, preview, adjust volume and click **保存音乐**. The source audio remains. Longer tracks use the first 30 seconds and shorter ones loop across segments. For H3-only audio, leave samples and background audio unassigned.
 
+## Queue a batch
+
+The three toolbar counts reflect the current board. **一键图片生成** queues every image node and **一键视频生成** queues every video node, including earlier versions and shots with results. **仅生成未出片** queues only video nodes with no video result card, including interrupted shots. Removing the last video result makes a shot eligible again.
+
+Jobs run in numbered order, with ties sorted from top to bottom and then left to right. The buttons skip running and queued nodes. Open the queue to review submission errors. Joining clips remains a separate action.
+
 ## Monitor, resume and join
 
 Open **队列** to see running and pending jobs. You can move a waiting canvas job to the top, up, down or to the bottom. Running jobs keep their position.
