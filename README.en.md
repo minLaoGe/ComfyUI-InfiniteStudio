@@ -20,6 +20,11 @@ Click the board name at the top left and choose **Example · Rainy Teahouse**. R
 
 **[Follow three worked examples](docs/EXAMPLES.en.md)** to share a style, explore three more angles from one still and join two clips into an eight-second film. Each exercise includes prompts you can paste and checkpoints to verify your work.
 
+### Large boards and node notes
+
+- **高性能模式** (High performance) is on by default. The canvas loads nearby image thumbnails and video posters on demand. Double-click a card to view the original. Use the lightning bolt beside the zoom controls to switch modes.
+- Click the note icon at the top right of a node, or select the node and press `N`, to edit [notes](docs/USER-GUIDE.en.md#node-notes) beside it. Keep several notes open and drag their headers to reposition them. Notes stay out of generation prompts.
+
 ### New in v0.2.0
 
 - Save sampler, scheduler, steps, CFG, Shift, negative prompt and redraw strength per image node.
@@ -55,7 +60,9 @@ The [full prompt collection](docs/AGENT-PROMPTS.en.md) also covers adding a new 
 
 ### Update an existing installation
 
-Back up the files listed below. For a Git install, run `git status --short` inside the plugin folder. If the working tree is clean, run `git pull --ff-only`. For a ZIP install, move the old plugin outside `custom_nodes`, extract the new version and restore your `web/models.local.json` if present. Keep only one copy installed. Once jobs finish, restart ComfyUI and hard-refresh with Ctrl+F5.
+**[Back up your boards and media](#data-backups-and-removal) before upgrading.** When the plugin first loads an older board, it moves text from notes wired to a generation node to the start of that node's prompt, in connection order. Blue prefix cards remain separate. You can then rewrite the retained notes, for example as Chinese summaries, without changing the prompt.
+
+For a Git install, run `git status --short` inside the plugin folder. If the working tree is clean, run `git pull --ff-only`. For a ZIP install, move the old plugin outside `custom_nodes`, extract the new version and restore your `web/models.local.json` if present. Keep only one copy installed. Once jobs finish, restart ComfyUI and hard-refresh with Ctrl+F5.
 
 ## Requirements by feature
 

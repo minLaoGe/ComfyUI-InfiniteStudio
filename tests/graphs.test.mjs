@@ -26,9 +26,10 @@ test('template keeps four sources and seven connections',()=>{
     checkLinks(taskGraph(prepareJob(args)))
   }
 })
-test('prefix, shared notes and shot text stay in order',()=>{
-  const {prompt}=composePrompt([{kind:'note',text:'二'},{kind:'prefix',text:'一'}],'三')
-  assert.equal(prompt,'一\n二\n三')
+test('only real prefixes precede the shot text, never remarks',()=>{
+  const {prompt, promptPrefix}=composePrompt([{kind:'note',text:'二'},{kind:'prefix',text:'一'}],'三')
+  assert.equal(promptPrefix,'一')
+  assert.equal(prompt,'一\n三')
 })
 test('four views use a single output, separate samplers and one seed',()=>{
   const graph=taskGraph(prepareJob({...draft,sheetMode:'on'}))

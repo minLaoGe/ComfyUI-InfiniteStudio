@@ -1,3 +1,7 @@
+import {upgradeNotes} from "./note-upgrade.mjs?v=memo2";
+import {installMemos,cardOnly} from "./node-memos.mjs?v=memo2";
+import {setupMode,drawSource} from "./fast-mode.mjs";
+import {createHistory} from "./fast-history.mjs";
 import { adaptModels } from "./models.mjs";
 import {teahouseExample} from "./examples.mjs?v=0.2.0";
 import {imageMarkup,setupImagePanel} from "./image-settings.mjs?v=studio20-image1";
@@ -8,14 +12,15 @@ import {renderSpeech,editSpeech} from "./speech-ui.mjs?v=1";
 import {rates,maxSeconds,durationLabel,timing,jobTitle,prepareJob,taskGraph,isSceneViews} from "./timing.mjs?v=studio20-image1";
 import {imageModels,imageModelFor,videoModels,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=studio20-image1";
 import {sheetLayout} from "./sheet.mjs?v=studio20-image1";
-import { limits,sourceOK,refName,inputs,pictures,inputGroup,composePrompt,canConnect,connect,newFlow,sharedExample,resolveInputs,arrangeGraph,voiceFor,pruneVoices,setVoiceTarget } from "./flow.mjs?v=studio18-cast1";
+import { limits,sourceOK,refName,inputs,pictures,inputGroup,composePrompt,canConnect,connect,newFlow,sharedExample,resolveInputs,arrangeGraph,voiceFor,pruneVoices,setVoiceTarget } from "./flow.mjs?v=memo2";
 import {aliasFor,pictureName,oldTags,conflictFor,installMentions,mentionRanges,redrawMention,redrawPrompt} from "./mentions.mjs?v=studio7";
 import {paintText,installEditor} from "./inline.mjs?v=studio9";
 import {openSound,prepareSound} from "./sound.mjs?v=studio18-cast1";
 import {organizeCanvas} from "./layout.mjs?v=studio5";
-import {queuePanel,sortQueue} from "./queue.mjs?v=studio20-image1";
+import {queuePanel,sortQueue} from "./queue.mjs?v=fast1";
 
 const paths = {
+  bolt:"M14 2L4 14h7l-1 8 10-12h-7l1-8Z",
   logo:"M12 12C9 8 7.5 6.5 5.5 6.5a5.5 5.5 0 0 0 0 11C10 17.5 14 6.5 18.5 6.5a5.5 5.5 0 0 1 0 11c-2 0-3.5-1.5-6.5-5.5Z",
   back:"M20 12H4m7-7-7 7 7 7", folders:"M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
   plus:"M12 5v14M5 12h14",minus:"M5 12h14", close:"m6 6 12 12M18 6 6 18",check:"m4 12 5 5L20 6",
@@ -110,13 +115,13 @@ export async function createStudio(app,api) {
   '<div id="blank"><div class="drop">'+icon("upload")+'</div><h2>拖入图片、视频或录音</h2><p>也可以粘贴图片，或在下方输入提示词生成</p>'+
   btn("browse","upload","从电脑导入","导入文件")+btn("library","gallery","打开素材库","最近作品")+'</div></main>'+
   '<div id="tools" class="float">'+btn("addNode","plus","添加节点")+btn("pointer","pointer","选择 / 框选  V")+btn("hand","hand","平移  H 或按住空格")+'<hr>'+
-  btn("upload","upload","导入图片、视频或录音")+btn("addVoice","mic","录音素材 · 录制或导入人声")+btn("prefix","prefix","前缀提示词 · 连到指定生成节点")+btn("note","note","添加便签  N")+btn("pen","pen","画笔  B")+btn("crop","crop","框选画面生成新图片  C")+'<hr>'+
+  btn("upload","upload","导入图片、视频或录音")+btn("addVoice","mic","录音素材 · 录制或导入人声")+btn("prefix","prefix","前缀提示词 · 连到指定生成节点")+btn("note","note","画布备注 · 查看未绑定的便签")+btn("pen","pen","画笔  B")+btn("crop","crop","框选画面生成新图片  C")+'<hr>'+
   btn("tidy","tidy","自动排列所选或全部")+btn("link","link","切换生成关系线")+'</div>'+
   '<div id="addMenu" class="pop" hidden><strong>添加节点</strong>'+
   Object.entries(modes).map(([k,v])=>'<button data-kind="'+k+'">'+icon(k==="join"||k.endsWith("video")?"movie":"pic")+v+'</button>').join("")+
-  '<hr>'+btn("newTts","mic","本机 Qwen3-TTS","声音生成")+btn("addVoice","mic","新建录音素材","录音素材")+btn("cast","mic","角色音色库","角色音色库")+btn("prefix","prefix","新建前缀提示词","前缀提示词")+btn("note","note","新建提示词便签","提示词便签")+btn("upload","upload","选择本地文件","本地素材")+'</div>'+
+  '<hr>'+btn("newTts","mic","本机 Qwen3-TTS","声音生成")+btn("addVoice","mic","新建录音素材","录音素材")+btn("cast","mic","角色音色库","角色音色库")+btn("prefix","prefix","新建前缀提示词","前缀提示词")+btn("nodeMemo","note","查看或编辑选中节点的备注  N","节点备注")+btn("upload","upload","选择本地文件","本地素材")+'</div>'+
   '<div id="brush" class="float" hidden><input id="color" type="color" value="#ffd25d" title="笔触颜色"><input id="line" type="range" min="1" max="45" value="5" title="笔触大小"></div>'+
-  '<div id="zoom" class="float">'+btn("minus","minus","缩小")+btn("actual","","原始比例","100%")+btn("plus","plus","放大")+'<i></i>'+btn("fit","fit","适应画布  F")+btn("map","tidy","迷你地图")+'</div>'+
+  '<div id="zoom" class="float">'+btn("minus","minus","缩小")+btn("actual","","原始比例","100%")+btn("plus","plus","放大")+'<i></i>'+btn("fit","fit","适应画布  F")+btn("map","tidy","迷你地图")+btn("fastMode","bolt","高性能模式","<span>高性能</span>")+'</div>'+
   '<canvas id="map" class="float" width="400" height="250" aria-label="迷你地图，点击定位" hidden></canvas>'+
   '<div id="dock"><div id="context" class="float" hidden></div>'+
   '<div id="composer" class="float"><div id="resizePrompt" title="上下拖动，调整提示词框高度"></div><div id="refList" hidden></div><div class="composeTop"><span id="model">Z-Image Turbo</span>'+
@@ -163,7 +168,7 @@ export async function createStudio(app,api) {
   let state,board,tool="pointer",space=false,drag=null,tab="output",library=[],lastLoad=0;
   let selected=new Set(),undo=[],redo=[],saveTimer,noticeTimer,writing=false,dirty=false,polling=false;
   const main=$("main"),world=$("#world"),aside=$("aside"),prompt=$("#prompt"),mode=$("#mode");
-  const chosen=()=>board.items.filter(o=>selected.has(o.id));
+  const chosen=()=>board.items.filter(o=>cardOnly(o)&&selected.has(o.id));
   const current=()=>selected.size===1 ? chosen()[0] : null;
   const isImage=o=>o?.kind==="image";
   const notice=$("#notice");
@@ -251,15 +256,22 @@ export async function createStudio(app,api) {
     if(saved.version!==1 || !saved.boards?.length)throw new Error("画布文件格式不兼容");
     return saved;
   };
+  const speed=setupMode(root,notify),changes=createHistory();
   const saved=$("#saved");
   const backupKey="InfiniteStudio.draft."+location.port;
-  let conflict=false;
+  let conflict=false,backupTimer=0,backupDeadline=0;
+  function storeDraft(){
+    clearTimeout(backupTimer);backupTimer=0;backupDeadline=0;
+    try{localStorage.setItem(backupKey,JSON.stringify(state))}
+    catch{saved.textContent="草稿空间不足"}
+  }
   async function flush(){
+    if(backupTimer)storeDraft();
     if(!dirty || writing || conflict || cleaner.clearing)return;
     writing=true;
     dirty=false;
     const prev=state.revision;
-    const payload=JSON.stringify({...state,revision:uid()});
+    const revision=uid(),payload=JSON.stringify({...state,revision});
     try{
       const disk=await read();
       if((disk?.revision||null)!==prev){
@@ -269,43 +281,58 @@ export async function createStudio(app,api) {
         return;
       }
       await request(filePath+(prev?"":"?overwrite=false"),{method:"POST",body:payload,keepalive:payload.length<25000});
-      state.revision=JSON.parse(payload).revision;
+      state.revision=revision;
       if(!dirty){localStorage.removeItem(backupKey);saved.textContent="已保存"}
-      else localStorage.setItem(backupKey,JSON.stringify(state));
+      else storeDraft();
     } catch(e){
       saved.textContent="保存失败";
       notify("未能写入 ComfyUI，已保留浏览器草稿。"+e.message,7500);
       dirty=true;
       return;
     } finally {writing=false}
-    if(dirty)save();
+    if(dirty){clearTimeout(saveTimer);saveTimer=setTimeout(flush,450)}
   }
-  function save(){
+  function save(burst=false){
     dirty=true;
     if(!conflict)saved.textContent="保存中…";
     clearTimeout(saveTimer);
     saveTimer=setTimeout(flush,450);
-    try {localStorage.setItem(backupKey,JSON.stringify(state))}catch{saved.textContent="草稿空间不足"}
+    // Combine high-rate viewport and typing changes. Other edits, including
+    // job IDs, keep their immediate local recovery point. flush() also drains it.
+    if(speed.active&&burst===true){
+      const now=performance.now();
+      if(!backupDeadline)backupDeadline=now+1200;
+      clearTimeout(backupTimer);backupTimer=setTimeout(storeDraft,Math.min(180,Math.max(0,backupDeadline-now)));
+    }else storeDraft();
   }
   const remember=()=>{
-    undo.push(JSON.stringify(board.items));
+    undo.push(speed.active?changes.snapshot(board.items,undo.at(-1)):JSON.stringify(board.items));
     if(undo.length>70)undo.shift();
     redo=[];
   };
   function history(from,to){
     if(!from.length)return;
-    to.push(JSON.stringify(board.items));
-    board.items=JSON.parse(from.pop());selected.clear();sync();save();if(pending().length)poll();
+    to.push(speed.active?changes.snapshot(board.items,to.at(-1)??from.at(-1)):JSON.stringify(board.items));
+    board.items=changes.restore(from.pop());selected.clear();sync();save();if(pending().length)poll();
   }
+  const memos=installMemos({root,world,main,board:()=>board,save,remember,icon,action,notify});
   const center=()=>({x:(main.clientWidth+60)/2,y:(main.clientHeight-160)/2});
   const local=e=>({x:e.clientX-main.getBoundingClientRect().left,y:e.clientY-main.getBoundingClientRect().top});
   function point(p){
     const v=board.view,c=center();
     return {x:v.x+(p.x-c.x)/v.z,y:v.y+(p.y-c.y)/v.z};
   }
+  let viewFrame=0;
+  function moveView(){
+    if(!speed.active)return view();
+    if(!viewFrame)viewFrame=requestAnimationFrame(view);
+  }
   function view(){
+    if(viewFrame){cancelAnimationFrame(viewFrame);viewFrame=0}
+    speed.refresh();
     if(!board)return;
     const v=board.view,c=center(),x=c.x-v.x*v.z,y=c.y-v.y*v.z;
+    memos.schedule();
     world.style.transform="translate("+x+"px,"+y+"px) scale("+v.z+")";
     let step=22*v.z;
     while(step<14)step*=2;
@@ -324,15 +351,15 @@ export async function createStudio(app,api) {
     ctx.clearRect(0,0,400,250);
     const v=board.view;
     const viewport={...point({x:0,y:0}),w:main.clientWidth/v.z,h:main.clientHeight/v.z};
-    const area=bounds([...board.items,viewport]);
+    const shown=board.items.filter(cardOnly),area=bounds([...shown,viewport]);
     const z=Math.min(380/area.w,230/area.h);
     const x=200-(area.x+area.w/2)*z,y=125-(area.y+area.h/2)*z;
     mapFrame={x,y,z};
     ctx.fillStyle="#88ebce11";ctx.strokeStyle="#a2e9d9";ctx.lineWidth=2;
     ctx.fillRect(x+viewport.x*z,y+viewport.y*z,viewport.w*z,viewport.h*z);
     ctx.strokeRect(x+viewport.x*z,y+viewport.y*z,viewport.w*z,viewport.h*z);
-    for(const o of board.items){
-      ctx.fillStyle=selected.has(o.id)?"#ffffff":isVoice(o)?"#be9cf9":o.kind==="prefix"?"#8ebfff":o.kind==="note"||o.tone==="amber"?"#eac06c":o.kind==="flow"?"#76d7bc":"#76878f";
+    for(const o of shown){
+      ctx.fillStyle=selected.has(o.id)?"#ffffff":isVoice(o)?"#be9cf9":o.kind==="prefix"?"#8ebfff":o.tone==="amber"?"#eac06c":o.kind==="flow"?"#76d7bc":"#76878f";
       ctx.fillRect(x+o.x*z,y+o.y*z,Math.max(3,o.w*z),Math.max(3,o.h*z));
     }
   }
@@ -347,15 +374,16 @@ export async function createStudio(app,api) {
     v.autoFit=false;
     v.z=clamp(z,.0125,12);
     const b=point(p);
-    v.x+=a.x-b.x;v.y+=a.y-b.y;view();save();
+    v.x+=a.x-b.x;v.y+=a.y-b.y;moveView();save(true);
   }
   function fit(list=board.items){
+    const autoFit=list===board.items;list=list.filter(cardOnly);
     if(!main.clientWidth||!main.clientHeight)return;
     if(!list.length)board.view={x:0,y:0,z:1,autoFit:true};
     else{
       const a=bounds(list);
       const padding=(main.clientHeight<680?265:310)+(focusFlow()?62:0);
-      board.view={x:a.x+a.w/2,y:a.y+a.h/2,z:clamp(Math.min(Math.max(100,main.clientWidth-156)/a.w,Math.max(90,main.clientHeight-padding)/a.h),.0125,1.45),autoFit:list===board.items};
+      board.view={x:a.x+a.w/2,y:a.y+a.h/2,z:clamp(Math.min(Math.max(100,main.clientWidth-156)/a.w,Math.max(90,main.clientHeight-padding)/a.h),.0125,1.45),autoFit};
     }
     view();
   }
@@ -376,8 +404,8 @@ export async function createStudio(app,api) {
     o.x=at.x-o.w/2;o.y=at.y-o.h/2;
     if(avoid){
       const startX=o.x,startY=o.y;
-      for(let n=0;board.items.some(b=>overlaps(o,b,28));n++){
-        if(n>300){o.x=bounds(board.items).x-o.w-52;break}
+      for(let n=0;board.items.some(b=>cardOnly(b)&&overlaps(o,b,28));n++){
+        if(n>300){o.x=bounds(board.items.filter(cardOnly)).x-o.w-52;break}
         const angle=n*Math.PI*.76,r=Math.sqrt(n+1)*110;
         o.x=startX+Math.cos(angle)*r;o.y=startY+Math.sin(angle)*r;
       }
@@ -610,9 +638,9 @@ export async function createStudio(app,api) {
     if(editor){
       const prevMode=editor.draft.mode;
       editor.draft=draft();renderFlow(editor,element(editor.id));switchEditor();
-      if(prevMode!==editor.draft.mode)inputList(editor,$("#refList"));
+      if(prevMode!==editor.draft.mode){inputList(editor,$("#refList"));links()}
     }else board.draft=draft();
-    save();
+    save(e?.type==="input");
   }
   for(const key of fields)$("#"+key).oninput=saveDraft;
   $("#closeTuning").onclick=()=>{$("#settings").hidden=true};
@@ -657,13 +685,13 @@ export async function createStudio(app,api) {
       const images=!redraw&&!changedMode&&isImage(source)&&source.id!==o.id?[source,o]:[o];
       f=newFlow(target);f.draft=d;f.inputs=images.map(item=>item.id);
       const r=bounds(images);f.x=r.x+r.w+230;f.y=r.y+r.h/2-f.h/2;
-      while(board.items.some(a=>overlaps(f,a,34)))f.y+=f.h+74;
+      while(board.items.some(a=>cardOnly(a)&&overlaps(f,a,34)))f.y+=f.h+74;
       state.links=true;add(f,{x:f.x+f.w/2,y:f.y+f.h/2});fit([...images,f]);
       // The prompt was promoted to a connected node. Keep a usable board draft.
       board.draft={...board.draft,prompt:previous.slice(0,start)+previous.slice(end)};
     }else{
       remember();f.draft=d;
-      // Replace the single base in place, preserving note connections and order.
+      // Replace the single base in place, preserving other inputs and their order.
       if(redraw&&refs.length)f.inputs=f.inputs.map(id=>id===refs[0].id?o.id:id);
       else if(!f.inputs.includes(o.id))f.inputs.push(o.id);
       state.links=true;mode.value=target;settings();sync();
@@ -825,7 +853,7 @@ export async function createStudio(app,api) {
       html+=btn("send","node","添加到当前 ComfyUI 工作流","发到工作流")+btn("download","download","下载原文件");
     }else if(one?.kind==="prefix")html+=btn("editPrefix","expand","放大编辑前缀提示词","放大编辑");
     else if(one?.kind==="tts")html+=btn("editTts","mic","编辑本机中文台词","编辑与生成");
-    else if(one?.kind==="note")html+=btn("edit","pen","修改便签","编辑")+btn("useNote","","用作提示词","填入提示词");
+
     else html+='<small>已选 '+count+' 项</small>';
     if(one?.kind==="video")html+=btn("cast","mic","截取单人对白用作角色样音","提取音色");
     if(isVoice(one)||isImage(one))html+=btn("cast","mic","为同名角色设置全局音色","角色音色库");
@@ -833,23 +861,28 @@ export async function createStudio(app,api) {
     if(one?.params&&one.params.mode!=="join")html+=btn("reuse","refresh","复用生成参数");
     if(count>1&&chosen().every(sourceOK)&&chosen().some(isImage))html+=btn("multi","movie","将所选图片作为参考输入","多图生视频");
     if(chosen().some(videoSource))html+=btn("joinClips","movie","把选中的视频接入一个合成节点","视频合一");
-    if((count>1&&!chosen().every(videoSource)&&chosen().every(a=>(a.path&&!isVoice(a))||["note","stroke"].includes(a.kind)))||one?.kind==="stroke")html+=btn("merge","pic","合成一张新图片","合成");
+    if((count>1&&!chosen().every(videoSource)&&chosen().every(a=>(a.path&&!isVoice(a))||a.kind==="stroke"))||one?.kind==="stroke")html+=btn("merge","pic","合成一张新图片","合成");
     bar.innerHTML=html+"<i></i>"+btn("duplicate","copy","复制 Ctrl D")+btn("delete","trash","从画布移除 Delete");
     if(one?.kind==="prefix")bar.prepend(copyButton(()=>one.text,"复制前缀提示词","复制前缀"));
-    if(one?.kind==="note")bar.prepend(copyButton(()=>one.text,"复制便签文字","复制文字"));
-    if(one?.kind==="flow")bar.prepend(copyButton(()=>editorPrompt(),"复制镜头与便签文字","复制文字"));
+
+    if(one?.kind==="flow")bar.prepend(copyButton(()=>editorPrompt(),"复制镜头提示词","复制文字"));
     if(one?.params?.prompt)bar.append(copyButton(()=>one.params.prompt,"复制原始提示词","复制提示词"));
   }
-  function mark(){
+  function mark(rebuild=false){
     for(const el of all(".item"))el.classList.toggle("chosen",selected.has(el.dataset.id));
-    context();links();drawMap();
+    context();
+    if(rebuild||!speed.active)links();
+    else for(const {a,b,line} of wirePaths)line.classList.toggle("bright",selected.has(a.id)||selected.has(b.id));
+    drawMap();
   }
-  function makeMedia(a,player=false){
+  function makeMedia(a,player=false,primary=false,original=false){
     if(isVoice(a)){
       const audio=document.createElement("audio");audio.controls=true;audio.preload="none";
       audio.src=url(a);audio.setAttribute("aria-label","试听 "+refName(a));return audio;
     }
-    const video=videoExt.test(a.path),el=document.createElement(video?"video":"img");
+    const video=videoExt.test(a.path);
+    if(!player&&!original)return speed.make(url(a),video,primary,nameOf(a));
+    const el=document.createElement(video?"video":"img");
     if(video){el.playsInline=true;el.muted=!player;el.controls=player;el.preload=player?"auto":"metadata"}
     else {el.decoding="async";el.alt=nameOf(a)}
     el.draggable=false;
@@ -870,8 +903,8 @@ export async function createStudio(app,api) {
     const el=document.createElement("div");
     el.dataset.id=o.id;el.className="item "+o.kind;
     if(o.path){
-      const media=makeMedia(o);
-      media.onerror=()=>el.classList.add("missing");
+      const media=makeMedia(o,false,true);
+      if(isVoice(o))media.onerror=()=>el.classList.add("missing");
       const cap=document.createElement("div");cap.className="caption";
       cap.innerHTML=icon(isVoice(o)?"mic":o.kind==="video"?"movie":"pic")+"<span></span><small></small>";
       cap.querySelector("span").title="双击重命名 · F2";
@@ -882,8 +915,7 @@ export async function createStudio(app,api) {
       }
       el.append(media,cap);
       if(o.kind==="video")el.insertAdjacentHTML("beforeend",'<div class="play">'+icon("play")+'</div>');
-    }else if(o.kind==="note")el.innerHTML='<p><span class="noteText"></span></p>';
-    else if(o.kind==="prefix"){
+    }else if(o.kind==="prefix"){
       el.innerHTML='<div class="prefixHead">'+icon("prefix")+'前缀提示词<small></small></div>'+
         '<textarea aria-label="前缀提示词" spellcheck="false" placeholder="写下共用的风格、光线或画面要求…"></textarea>';
       const field=el.querySelector("textarea");
@@ -902,7 +934,7 @@ export async function createStudio(app,api) {
           }
         }
         action("undo").disabled=false;action("redo").disabled=true;
-        save();
+        save(true);
       };
     }
     else if(isJoin(o))el.innerHTML='<div class="caption">'+icon("movie")+'<span></span></div><div class="join-body"></div>';
@@ -930,7 +962,7 @@ export async function createStudio(app,api) {
     if(f){
       const v=f.draft.mode.endsWith("video");
       $("#model").textContent=(f.name||modes[f.draft.mode])+" · "+(v?"H3 · "+videoLabel():"Z-Image Turbo");
-      prompt.placeholder=v?"输入 @ 选择人物或场景，再描述动作和镜头…":f.draft.mode==="img2img"?"输入 @ 选择底图，描述重绘后的画面…":"写下本节点的描述，或从前缀、便签拉线输入…";
+      prompt.placeholder=v?"输入 @ 选择人物或场景，再描述动作和镜头…":f.draft.mode==="img2img"?"输入 @ 选择底图，描述重绘后的画面…":"写下本节点的描述，或连接前缀提示词…";
       referenceHint();
     }else if(mode.value==="img2img")referenceHint();
     const sounds=voiceClips(f).length,refs=f?pictures(f,board.items).length:0;
@@ -946,11 +978,12 @@ export async function createStudio(app,api) {
     const list=inputs(f,board.items),auto=castPairs(f,board.items);el.replaceChildren();
     let index=0;
     for(const [pos,a] of list.entries()){
+      if(!cardOnly(a))continue;
       const row=document.createElement("div");row.className="ref-chip";
       const label=document.createElement("span");
       const prefix=a.kind==="prefix";
       if(prefix)row.classList.add("prefix-chip");
-      label.textContent=(prefix?"前缀":isVoice(a)?"♪":a.kind==="note"?"文":f.draft.mode==="img2video"?(index++===0?"首":"尾"):String(++index))+" · "+refName(a);
+      label.textContent=(prefix?"前缀":isVoice(a)?"♪":f.draft.mode==="img2video"?(index++===0?"首":"尾"):String(++index))+" · "+refName(a);
       label.title=prefix?(a.text||"前缀为空，生成时跳过"):refName(a);
       if(isImage(a)&&a.path)row.append(makeMedia(a));
       row.append(label);
@@ -1002,13 +1035,13 @@ export async function createStudio(app,api) {
       if(after>=0)move(after-pos,"›","向后移动");
       move(0,"×","断开这条输入线");el.append(row);
     }
-    el.hidden=!list.length;
+    el.hidden=!el.childElementCount;
   }
   function renderFlow(o,el){
     el.querySelector(".outputPort").hidden=!videoSource(o);
     const refs=pictures(o,board.items),list=inputs(o,board.items);
     const {prompt:desc}=composePrompt(list,o.draft.prompt);
-    const prefixCount=list.filter(a=>a.kind==="prefix").length,notes=list.filter(a=>a.kind==="note");
+    const prefixCount=list.filter(a=>a.kind==="prefix").length;
     const busy=board.items.some(a=>a.kind==="job"&&a.parent===o.id&&!a.error);
     const title=o.name?o.name+" · "+modes[o.draft.mode]:modes[o.draft.mode];
     el.classList.toggle("amber",o.tone==="amber");
@@ -1033,7 +1066,7 @@ export async function createStudio(app,api) {
     paintText(el.querySelector(".flow-copy"),desc||"选中节点，在下方输入提示词",
       supportsRefs(o.draft.mode)?voiceRefs(o,refs):[],o.draft.mentions,o=>makeMedia(o));
     const empty=refs.filter(x=>!x.path).length;
-    el.querySelector(".flow-status").textContent=busy?"已加入队列":empty?("待添加 "+empty+" 张图片"):refs.length?refs.length+" 张图"+(notes.length?" · "+notes.length+" 条文本":""):limits[o.draft.mode]?"从图片右侧 + 拖线到这里":"可连接提示词便签";
+    el.querySelector(".flow-status").textContent=busy?"已加入队列":empty?("待添加 "+empty+" 张图片"):refs.length?refs.length+" 张图":limits[o.draft.mode]?"从图片右侧 + 拖线到这里":"可连接前缀提示词";
     if(!busy&&t){
       const count=voiceCount(o),waiting=voiceClips(o).length-count;
       const auto=castPairs(o,board.items).length;
@@ -1070,7 +1103,7 @@ export async function createStudio(app,api) {
       port.title=title;port.setAttribute("aria-label",title);el.append(port);
     }
     if(isJoin(o))return addPort(false,"拖到视频或视频生成节点，按连接顺序追加");
-    if(o.kind==="flow")addPort(false,"从这里拖回图片、前缀、便签或录音");
+    if(o.kind==="flow")addPort(false,"从这里拖回图片、前缀或录音");
     if(o.kind==="flow"||o.kind==="video")addPort(true,"拖到视频合一，或拖向空白处新建视频合一");
     else if(sourceOK(o))addPort(true,o.kind==="prefix"?"拖到生成节点，前缀将放在该节点提示词之前":isVoice(o)?"拖到视频节点，或拖到参考镜头内的人物缩略图":"拖到生成节点，或拖向空白处新建分支");
   }
@@ -1084,7 +1117,7 @@ export async function createStudio(app,api) {
     }
     if(at){
       at={...at};
-      while(board.items.some(a=>overlaps({x:at.x-o.w/2,y:at.y-o.h/2,w:o.w,h:o.h},a,36)))at.y+=o.h+70;
+      while(board.items.some(a=>cardOnly(a)&&overlaps({x:at.x-o.w/2,y:at.y-o.h/2,w:o.w,h:o.h},a,36)))at.y+=o.h+70;
     }
     state.links=true;add(o,at);fit(clips.length&&clips.length<=3?[...clips,o]:[o]);save();
   }
@@ -1113,7 +1146,7 @@ export async function createStudio(app,api) {
     }
     if(at){
       at={...at};
-      while(board.items.some(o=>overlaps({x:at.x-f.w/2,y:at.y-f.h/2,w:f.w,h:f.h},o,36)))at.y+=f.h+70;
+      while(board.items.some(o=>cardOnly(o)&&overlaps({x:at.x-f.w/2,y:at.y-f.h/2,w:f.w,h:f.h},o,36)))at.y+=f.h+70;
     }
     state.links=true;add(f,at);
     fit([...sources,f]);save();prompt.focus({preventScroll:true});
@@ -1212,13 +1245,31 @@ export async function createStudio(app,api) {
     const k=(forward?1:-1)*((b.x-a.x)*(forward?1:-1)<0?Math.max(92,spread*.55):Math.max(12,spread*.47));
     return "M"+a.x+" "+a.y+" C"+(a.x+k)+" "+a.y+" "+(b.x-k)+" "+b.y+" "+b.x+" "+b.y;
   }
+  // Keep the existing interactive hit paths and their listeners during a drag.
+  let wirePaths=[],wireFrame=0;
+  function moveWires(){
+    if(!speed.active)return links();
+    if(wireFrame)return;
+    wireFrame=requestAnimationFrame(paintMovedWires);
+  }
+  function paintMovedWires(){
+      wireFrame=0;
+      for(const {a,b,editable,line,hit} of wirePaths){
+        if(!selected.has(a.id)&&!selected.has(b.id))continue;
+        const forward=editable||a.x+a.w/2<b.x+b.w/2;
+        const d=curve(pointOf(a,forward),pointOf(b,!forward),forward);
+        line.setAttribute("d",d);hit?.setAttribute("d",d);
+      }
+      drawMap();
+  }
   function links(){
+    cancelAnimationFrame(wireFrame);wireFrame=0;wirePaths=[];
     const svg=$("#wires");svg.replaceChildren();
     action("link").classList.toggle("active",state.links);
     action("link").title=state.links?"隐藏连线":"显示连线";
     if(!state.links)return;
-    const map=new Map(board.items.map(o=>[o.id,o]));
-    for(const b of board.items){
+    const shown=board.items.filter(cardOnly),map=new Map(shown.map(o=>[o.id,o]));
+    for(const b of shown){
       const editable=b.kind==="flow"||isJoin(b);
       const auto=b.kind==="flow"?castPairs(b,board.items):[];
       for(const id of editable?[...b.inputs,...auto.map(p=>p.clip.id)]:[b.parent]){
@@ -1232,11 +1283,12 @@ export async function createStudio(app,api) {
         line.setAttribute("class",editable?"feed":"origin");
         line.dataset.from=a.id;line.dataset.to=b.id;
         if(b.tone==="amber")line.classList.add("amber");
-        if(a.kind==="note")line.classList.add("textFeed");
         if(a.kind==="prefix")line.classList.add("prefixFeed");
         if(isVoice(a)){line.classList.add("voiceFeed");if(inherited)line.classList.add("cast-wire");else if(b.draft?.mode==="ref2video"&&!b.voiceTargets?.[a.id])line.classList.add("unassigned")}
         if(selected.has(a.id)||selected.has(b.id))line.classList.add("bright");
         svg.append(line);
+        const entry={a,b,editable,line};
+        wirePaths.push(entry);
         if(editable){
           const hit=svgEl("path");hit.setAttribute("class","hit");hit.setAttribute("d",d);
           const hint=svgEl("title");
@@ -1245,7 +1297,7 @@ export async function createStudio(app,api) {
           hit.append(hint);hit.onpointerdown=e=>e.stopPropagation();
           hit.ondblclick=e=>{e.stopPropagation();if(inherited)return toggleCast(b,a.castRole);changeInputs(b,b.inputs.filter(k=>k!==a.id))};
           hit.onpointerenter=()=>{hint.textContent=wireLabel();line.classList.add("cut")};hit.onpointerleave=()=>line.classList.remove("cut");
-          svg.append(hit);
+          entry.hit=hit;svg.append(hit);
         }
       }
     }
@@ -1282,7 +1334,7 @@ export async function createStudio(app,api) {
     if(!target)return;
     const p=local(e),clicked=Math.hypot(d.p.x-p.x,d.p.y-p.y)<5;
     if(clicked||target===main){
-      if(!d.out)return notify(isJoin(d.item)?"从这里拖到视频或视频生成节点":"从这个端口拖到左侧的图片、前缀、便签或录音即可连接");
+      if(!d.out)return notify(isJoin(d.item)?"从这里拖到视频或视频生成节点":"从这个端口拖到左侧的图片、前缀或录音即可连接");
       showAdd({x:e.clientX+7,y:e.clientY-18},[d.item],clicked?null:point(p));
     }else if(target!==d.item){
       const actorId=isVoice(d.item)?root.elementFromPoint(e.clientX,e.clientY)?.closest("[data-voice-actor]")?.dataset.voiceActor:undefined;
@@ -1293,6 +1345,7 @@ export async function createStudio(app,api) {
   function sync(){
     const old=new Map(all(".item").map(el=>[el.dataset.id,el]));
     for(const o of board.items){
+      if(!cardOnly(o))continue;
       let el=old.get(o.id);
       if(el && (!el.classList.contains(o.kind)||(o.path&&el.dataset.path!==o.path))){el.remove();el=null}
       if(!el){el=itemElement(o);world.append(el)}
@@ -1314,7 +1367,6 @@ export async function createStudio(app,api) {
       if(isJoin(o))renderJoin(o,el,board.items,{preview,change:changeInputs,combine,notify,busy:joining.has(o.id)||inQueue(o,board)});
       if(o.kind==="slot")el.querySelector(".caption span").textContent=o.name;
 
-      if(o.kind==="note")el.querySelector(".noteText").textContent=o.text;
       if(o.kind==="prefix"){
         const field=el.querySelector("textarea");
         if(field.value!==o.text)field.value=o.text||"";
@@ -1330,12 +1382,13 @@ export async function createStudio(app,api) {
     }
     for(const el of old.values())el.remove();
     for(const id of selected)if(!element(id))selected.delete(id);
-    $("#blank").hidden=!!board.items.length;
+    memos.refresh();
+    $("#blank").hidden=board.items.some(cardOnly);
     $("#title").textContent=board.title;
     action("reel").hidden=!board.items.some(isReel);
     action("undo").disabled=!undo.length;
     action("redo").disabled=!redo.length;
-    mark();view();jobText();
+    mark(true);view();jobText();
   }
   async function assets(type,offset=0){
     const page=await request("/assets?include_tags="+type+"&limit=100&offset="+offset);
@@ -1360,11 +1413,12 @@ export async function createStudio(app,api) {
       const m=isVoice(a)?document.createElement("div"):makeMedia(a);
       if(isVoice(a)){
         m.className="voiceAsset";m.textContent="♪ "+(labels.get(a.path)?.[0]||a.name||nameOf(a));
-      }else if(m.tagName==="IMG")m.loading="lazy";
-      else{
+      }else if(m.tagName==="VIDEO"){
         m.preload="none";
         const obs=new IntersectionObserver(entries=>{if(entries[0].isIntersecting){m.preload="metadata";m.load();obs.disconnect()}},{root:grid});
         obs.observe(m);
+      }
+      if(!isVoice(a)&&videoExt.test(a.path)){
         cell.innerHTML='<span>'+icon("play")+(a.duration?Number(a.duration).toFixed(1)+"s":"视频")+'</span>';
       }
       cell.prepend(m);
@@ -1400,7 +1454,7 @@ export async function createStudio(app,api) {
     return {type:"input",path:[data.subfolder,data.name].filter(Boolean).join("/")};
   }
   async function dimensions(a){
-    const m=makeMedia(a);
+    const m=makeMedia(a,false,false,true);
     return new Promise((ok,fail)=>{
       m.onload=m.onloadedmetadata=()=>ok({...a,width:m.naturalWidth||m.videoWidth,height:m.naturalHeight||m.videoHeight});
       m.onerror=()=>fail(new Error("浏览器无法预览 "+nameOf(a)));
@@ -1464,11 +1518,12 @@ export async function createStudio(app,api) {
       if(o.kind==="flow"&&copies.length===1){
         o.tone=o.tone==="amber"?"mint":"amber";
         o.name=(o.name||modes[o.draft.mode])+" 副本";
-        do{o.y+=o.h+74}while(board.items.some(a=>overlaps(o,a,32)));
+        do{o.y+=o.h+74}while(board.items.some(a=>cardOnly(a)&&overlaps(o,a,32)));
       }else{o.x+=36;o.y+=46}
       board.items.push(o);
     }
     if(copies.length===1&&copies[0].kind==="flow")fit();
+    memos.cloneFor(ids,board.items);
     selected=new Set(copies.map(o=>o.id));sync();save();
   }
   async function sendNode(o){
@@ -1496,7 +1551,9 @@ export async function createStudio(app,api) {
   }
 
   async function composite(rect,list){
-    list=list.filter(a=>!isVoice(a)&&a.kind!=="prefix");
+    const owner=board,useOriginal=speed.active;
+    const checkBoard=()=>{if(board!==owner)throw Error("画布已切换，已取消合成")};
+    list=list.filter(a=>cardOnly(a)&&!isVoice(a)&&a.kind!=="prefix");
     if(!list.length)throw new Error("框内没有可合成的内容");
     const scale=Math.min(8192/Math.max(rect.w,rect.h),Math.sqrt(32000000/(rect.w*rect.h)),Math.max(1,...list.map(o=>(o.width||0)/o.w)));
     const c=document.createElement("canvas");
@@ -1504,6 +1561,11 @@ export async function createStudio(app,api) {
     const ctx=c.getContext("2d");ctx.scale(scale,scale);ctx.translate(-rect.x,-rect.y);
     for(const o of list){
       if(o.path){
+        checkBoard();
+        if(useOriginal||speed.active){
+          await drawSource(ctx,o,url(o),videoExt.test(o.path));
+          continue;
+        }
         const m=element(o.id).querySelector("img,video");
         if(isImage(o))await m.decode();
         else if(m.readyState<2)throw new Error("请等视频画面加载完成后再截帧");
@@ -1511,20 +1573,11 @@ export async function createStudio(app,api) {
       }else if(o.kind==="stroke"){
         ctx.save();ctx.translate(o.x,o.y);ctx.strokeStyle=o.color;ctx.lineWidth=o.line;ctx.lineJoin=ctx.lineCap="round";
         ctx.stroke(new Path2D("M"+o.pts.map(p=>p.join(" ")).join(" L")));ctx.restore();
-      }else if(o.kind==="note"){
-        ctx.save();ctx.fillStyle="#ffecad";ctx.fillRect(o.x,o.y,o.w,o.h);
-        ctx.beginPath();ctx.rect(o.x,o.y,o.w,o.h);ctx.clip();ctx.fillStyle="#312b1e";ctx.font="20px Microsoft YaHei";
-        let x=o.x+20,y=o.y+40;
-        for(const ch of o.text){
-          const w=ctx.measureText(ch).width;
-          if(x+w>o.x+o.w-20||ch==="\n"){x=o.x+20;y+=31}
-          if(ch!=="\n"){ctx.fillText(ch,x,y);x+=w}
-        }
-        ctx.restore();
       }
     }
     const blob=await new Promise(r=>c.toBlob(r));
     if(!blob)throw new Error("合成失败，请缩小选区");
+    checkBoard();
     await importFiles([new File([blob],"canvas-"+Date.now()+".png",{type:"image/png"})]);
   }
   function setMode(m){
@@ -1584,7 +1637,7 @@ export async function createStudio(app,api) {
     if(dock.classList.contains("wide"))expandPrompt(false,false);
     selected=new Set([item.id]);mark();fit([item]);save();
   }
-  const queueUI=queuePanel({root,api,request,notify,getCompleted,onResult,copyButton,active:()=>panel.open&&!!state,
+  const queueUI=queuePanel({root,api,request,notify,previewMedia:speed.make,getCompleted,onResult,copyButton,active:()=>panel.open&&!!state,
     onInterrupt:id=>{if(matchJob(id))poll()},onDequeue:()=>{if(pending().length)poll()},
     find:id=>{
       const job=matchJob(id);
@@ -1631,7 +1684,7 @@ export async function createStudio(app,api) {
       const o={id:uid(),kind:"job",job,params,width,height,parent:source.id,
         x:source.x+source.w+110,y:source.y,w:Math.min(416,408*width/height)};
       o.h=o.w*height/width;
-      while(b.items.some(a=>overlaps(o,a,26)))o.y+=o.h+64;
+      while(b.items.some(a=>cardOnly(a)&&overlaps(o,a,26)))o.y+=o.h+64;
       if(b===board)remember();
       b.items.push(o);
       if(b===board){selected=new Set([source.id]);sync();fit([source,o])}
@@ -1675,13 +1728,13 @@ export async function createStudio(app,api) {
       if(b===board){
         if(source)o.x=source.x+source.w+94,o.y=source.y;
         else o.x=b.view.x-o.w/2,o.y=b.view.y-o.h/2;
-        while(b.items.some(a=>overlaps(o,a,26)))o.y+=o.h+64;
+        while(b.items.some(a=>cardOnly(a)&&overlaps(o,a,26)))o.y+=o.h+64;
         remember();b.items.push(o);
         if(!f){selected=new Set([o.id]);fit(source?[source,o]:[o])}
         else if(b.view.autoFit)fit();
         sync();
       }else{
-        o.x=0;o.y=b.items.length?Math.max(...b.items.map(a=>a.y+a.h))+64:0;
+        const cards=b.items.filter(cardOnly);o.x=0;o.y=cards.length?Math.max(...cards.map(a=>a.y+a.h))+64:0;
         b.items.push(o);
       }
       save();poll();notify(o.plan?"已整条入队 · "+o.plan.parts.length+" 段连续生成并合并":isSceneViews(prepared.params)?"场景四视图已入队 · 三个方向分开重绘":prepared.params.sheetActive?"四视角已入队 · 完成后合成一张设定图":"已提交本机 ComfyUI 队列");
@@ -1694,7 +1747,7 @@ export async function createStudio(app,api) {
     if(board===b){
       // Only replace the matching pending job inside undo snapshots.
       for(const stack of [undo,redo])stack.forEach((s,i)=>{
-        if(s.includes(o.id))stack[i]=JSON.stringify(JSON.parse(s).flatMap(x=>x.id===o.id?itemList:x));
+        stack[i]=changes.replaceJob(s,o.id,itemList);
       });
       sync();
     }
@@ -1808,7 +1861,7 @@ export async function createStudio(app,api) {
             const record=resultDetails(b,a);
             state.finished=[record,...(state.finished||[]).filter(x=>x.id!==record.id)].slice(0,250);
           }
-          else while(b.items.some(v=>overlaps(v,a,25)))a.y+=a.h+65;
+          else while(b.items.some(v=>cardOnly(v)&&overlaps(v,a,25)))a.y+=a.h+65;
           return a;
         });
         completeJob(b,o,result);
@@ -1835,7 +1888,7 @@ export async function createStudio(app,api) {
     if(port&&tool==="pointer"&&!space&&e.button===0){wireStart(e,port);return}
     if(e.target.closest("button,audio"))return;
     if(e.target.closest(".prefix textarea")&&e.button===0&&tool==="pointer"&&!space&&e.shiftKey)return;
-    if(e.button===0&&tool==="pointer"&&!space&&!e.shiftKey&&e.target.closest(".job p,.flow-copy,.note .noteText,.prefix textarea")){
+    if(e.button===0&&tool==="pointer"&&!space&&!e.shiftKey&&e.target.closest(".job p,.flow-copy,.prefix textarea")){
       const id=e.target.closest(".item").dataset.id;
       if(current()?.id!==id){selected=new Set([id]);mark()}
       return;
@@ -1855,6 +1908,10 @@ export async function createStudio(app,api) {
     }
     if(op==="box"&&!e.shiftKey){selected.clear();mark()}
     drag={op,id,p,a,start:{...board.view},play:!!e.target.closest(".play"),saved:[...selected],orig:chosen().map(o=>({...o})),points:[[a.x,a.y]],pointer:e.pointerId};
+    if(op==="move"||op==="size"){
+      const nodes=new Map(all(".item").map(el=>[el.dataset.id,el]));
+      drag.targets=chosen().map((item,i)=>({item,orig:drag.orig[i],el:nodes.get(item.id)}));
+    }
     (e.target.closest(".item") || main).setPointerCapture(e.pointerId);
     main.classList.toggle("panning",pan);
   }
@@ -1869,22 +1926,24 @@ export async function createStudio(app,api) {
     d.moved=true;
     switch(d.op){
       case "pan":
-        board.view.x=d.start.x-(p.x-d.p.x)/d.start.z;board.view.y=d.start.y-(p.y-d.p.y)/d.start.z;view();break;
+        board.view.x=d.start.x-(p.x-d.p.x)/d.start.z;board.view.y=d.start.y-(p.y-d.p.y)/d.start.z;moveView();break;
       case "move":case "size":
-        for(const o of chosen()){
-          const orig=d.orig.find(x=>x.id===o.id);
-          if(!orig)continue;
+        for(const {item:o,orig,el} of d.targets){
+          if(!el?.isConnected)continue;
           if(d.op==="move"){o.x=orig.x+dx;o.y=orig.y+dy}
           else if(o.id===d.id){
             if(o.kind==="prefix"){o.w=Math.max(268,orig.w+dx);o.h=Math.max(128,orig.h+dy)}
-            else{o.w=Math.max(40,orig.w+dx);o.h=o.kind==="note"?Math.max(55,orig.h+dy):o.w*orig.h/orig.w}
+            else{o.w=Math.max(40,orig.w+dx);o.h=o.w*orig.h/orig.w}
           }
-          position(element(o.id),o);
+          position(el,o);
         }
-        links();break;
+        memos.schedule();moveWires();break;
       case "box":case "crop":
         $("#rubber").hidden=false;position($("#rubber"),box(d.p,p));
-        if(d.op==="box"){selected=new Set([...d.saved,...board.items.filter(o=>overlaps(o,box(d.a,a))).map(o=>o.id)]);mark()}
+        if(d.op==="box"){
+          const rect=box(d.a,a),next=new Set([...d.saved,...board.items.filter(o=>cardOnly(o)&&overlaps(o,rect)).map(o=>o.id)]);
+          if(next.size!==selected.size||[...next].some(id=>!selected.has(id))){selected=next;mark()}
+        }
         break;
       case "pen":{
         d.points.push([a.x,a.y]);
@@ -1909,7 +1968,14 @@ export async function createStudio(app,api) {
       selected.clear();sync();save();
     }else if(d.op==="crop"&&d.moved&&e.type==="pointerup"){
       const r=box(d.a,point(local(e)));selectTool("pointer");
-      if(r.w>1&&r.h>1)composite(r,board.items.filter(o=>o.kind!=="job"&&overlaps(o,r))).catch(fail);
+      if(r.w>1&&r.h>1)composite(r,board.items.filter(o=>cardOnly(o)&&o.kind!=="job"&&overlaps(o,r))).catch(fail);
+    }else if(d.moved&&d.op==="pan"&&speed.active){
+      view();save(true);
+    }else if(d.moved&&d.op==="move"&&speed.active){
+      // Moving an item only changes position. Its DOM and drag paths are live.
+      if(wireFrame){cancelAnimationFrame(wireFrame);paintMovedWires()}
+      action("undo").disabled=!undo.length;action("redo").disabled=!redo.length;
+      speed.refresh();save();
     }else if(d.moved&&d.op!=="box"){sync();save()}
   }
   main.onpointerdown=pointerDown;main.onpointermove=pointerMove;
@@ -1920,15 +1986,13 @@ export async function createStudio(app,api) {
     const o=board.items.find(o=>o.id===target?.closest(".item")?.dataset.id);
     if(o?.path){selected=new Set([o.id]);mark();if(target.closest(".caption span"))renameCard(o);else preview(o)}
     else if(o?.kind==="tts")editTts(o);
-    else if(o?.kind==="note")edit("note",o);
     else if(o?.kind==="prefix")element(o.id).querySelector("textarea").focus({preventScroll:true});
     else if(o?.kind==="flow"){selected=new Set([o.id]);mark();prompt.focus()}
     else if(o?.kind==="slot")chooseFile(o.id);
-    else if(!o&&tool==="pointer"&&!e.target.closest("button"))edit("note",null,point(local(e)));
   };
   main.onwheel=e=>{
     if(e.target.closest(".prefix textarea")&&!e.ctrlKey)return;
-    const scrollable=e.target.closest(".job.error p,.hasPrefix .flow-copy,.join-list");
+    const scrollable=e.target.closest(".job.error p,.flow .flow-copy,.join-list");
     if(scrollable&&!e.ctrlKey&&scrollable.scrollHeight>scrollable.clientHeight)return;
     e.preventDefault();
     if(!drag)zoom(board.view.z*Math.exp(-clamp(e.deltaY,-300,300)*.0015),local(e));
@@ -1936,7 +2000,7 @@ export async function createStudio(app,api) {
   const assetMenu=$("#assetMenu");
   panel.addEventListener("pointerdown",e=>{if(!assetMenu.contains(e.target))assetMenu.hidden=true},true);
   main.oncontextmenu=e=>{
-    if(e.target.closest(".job p,.flow-copy,.note .noteText,.prefix textarea"))return;
+    if(e.target.closest(".job p,.flow-copy,.prefix textarea"))return;
     e.preventDefault();
     const o=findItem(e.target.closest(".item")?.dataset.id);
     if(!o?.path||drag)return;
@@ -1972,12 +2036,12 @@ export async function createStudio(app,api) {
     shade.hidden=false;
   }
   function edit(kind,o,at){
-    const prefix=kind==="prefix",note=kind==="note"||prefix;
-    popup(prefix?"前缀提示词":note?"便签":kind==="rename"?"画布名称":"新建画布",
-      (prefix?'<textarea id="edit" class="prefixEditor" aria-label="前缀提示词" placeholder="写下共用的风格、光线或画面要求…" spellcheck="false"></textarea>':note?'<textarea id="edit" rows="6" placeholder="记录分镜、提示词或修改意见…"></textarea>':'<input id="edit" maxlength="70" aria-label="画布名">')+
+    const prefix=kind==="prefix";
+    popup(prefix?"前缀提示词":kind==="rename"?"画布名称":"新建画布",
+      (prefix?'<textarea id="edit" class="prefixEditor" aria-label="前缀提示词" placeholder="写下共用的风格、光线或画面要求…" spellcheck="false"></textarea>':'<input id="edit" maxlength="70" aria-label="画布名">')+
       '<div class="row"><span class="fill"></span>'+btn("dismiss","","取消","取消")+btn("ok","check","确认","确定")+'</div>');
     const field=$("#edit");
-    field.value=note?o?.text||"":kind==="rename"?board.title:"画布 "+(state.boards.length+1);
+    field.value=prefix?o?.text||"":kind==="rename"?board.title:"画布 "+(state.boards.length+1);
     field.focus();if(!prefix)field.select();
     action("ok").onclick=()=>{
       const text=prefix?field.value:field.value.trim();if(!prefix&&!text)return;
@@ -1986,9 +2050,8 @@ export async function createStudio(app,api) {
       if(kind==="rename"){board.title=text;sync();save()}
       else if(kind==="new"){const b=fresh(text);state.boards.push(b);activate(b);save()}
       else if(o){remember();o.text=text;sync();save()}
-      else add({id:uid(),kind:"note",text,w:270,h:Math.max(165,Math.min(600,60+Math.ceil(text.length/11)*31))},at);
     };
-    field.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&(!note||e.ctrlKey)){e.preventDefault();action("ok").click()}};
+    field.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&(!prefix||e.ctrlKey)){e.preventDefault();action("ok").click()}};
   }
   function watchReel(o,m){
     const info=dialog.querySelector("small"),refresh=action("reelRefresh");
@@ -2071,6 +2134,7 @@ export async function createStudio(app,api) {
     if(isVoice(o)){m.play().catch(()=>{});cleanup=()=>m.pause()}
     if(o.kind==="video"){
       if(isReel(o))watchReel(o,m);
+      else cleanup=()=>{m.pause();m.removeAttribute("src");m.load()};
       m.play().catch(()=>{});
       action("capture").onclick=run(async()=>{
         const c=document.createElement("canvas");c.width=m.videoWidth;c.height=m.videoHeight;
@@ -2081,6 +2145,7 @@ export async function createStudio(app,api) {
     }
   }
   function activate(b){
+    memos.reset();
     board=b;state.active=b.id;undo=[];redo=[];selected.clear();
     recoverSamples(b);
     editingFlow=null;assetTarget=null;fileTarget=null;$("#addMenu").hidden=true;
@@ -2093,7 +2158,7 @@ export async function createStudio(app,api) {
       btn("exampleZh","prefix","新建中文示例画布，不提交任务","示例 · 雨巷茶馆")+
       btn("exampleEn","prefix","Create an English example board without rendering","Example · Rainy Teahouse")+"<hr>";
     for(const b of state.boards){
-      const pick=document.createElement("button");pick.textContent=b.title+" · "+b.items.length;
+      const pick=document.createElement("button");pick.textContent=b.title+" · "+b.items.filter(cardOnly).length;
       pick.classList.toggle("active",b===board);
       pick.onclick=()=>{el.hidden=true;if(b!==board){activate(b);save()}};
       el.append(cleaner.row(b,pick,icon("trash")));
@@ -2106,6 +2171,7 @@ export async function createStudio(app,api) {
     ready:()=>!writing&&!conflict,changed:()=>dirty,
     busy:target=>joining.size||action("generate").disabled||pending().some(job=>job.b===target),
     applied(next,restoreActive){
+      speed.clear();
       if(dirty||restoreActive)save();
       else {localStorage.removeItem(backupKey);saved.textContent="已保存"}
       resultIndex.clear();queueUI.hide();toggleLibrary(false);
@@ -2146,11 +2212,11 @@ export async function createStudio(app,api) {
       case "editTts":if(o?.kind==="tts")return editTts(o);break;
       case "addVoice":return sounds(null,true);
       case "organize":{
-        if(!board.items.length)return notify("画布上还没有素材");
+        if(!board.items.some(cardOnly))return notify("画布上还没有素材");
         remember();
         if(dock.classList.contains("wide"))expandPrompt(false,false);
-        selected.clear();organizeCanvas(board.items);state.links=true;
-        sync();fit();save();main.focus({preventScroll:true});return notify("已按连线整理 "+board.items.length+" 张卡片 · Ctrl + Z 可撤销");
+        selected.clear();organizeCanvas(board.items.filter(cardOnly));state.links=true;
+        sync();fit();save();main.focus({preventScroll:true});return notify("已按连线整理 "+board.items.filter(cardOnly).length+" 张卡片 · Ctrl + Z 可撤销");
       }
       case "exampleZh":case "exampleEn":return openExample(id==="exampleEn"?"en":"zh");
       case "shared":return openTemplate();
@@ -2184,17 +2250,19 @@ export async function createStudio(app,api) {
         element(card.id).querySelector("textarea").focus({preventScroll:true});return;
       }
       case "editPrefix":return edit("prefix",o);
-      case "note":case "edit":return edit("note",id==="edit"?o:null);
+      case "note":return memos.toolbar();
+      case "nodeMemo":$("#addMenu").hidden=true;return memos.toggleCurrent(o);
       case "undo":return history(undo,redo);
       case "redo":return history(redo,undo);
       case "upload":case "browse":return chooseFile(null);
+      case "fastMode":if(!drag){speed.toggle();links()}return;
       case "map":$("#map").hidden=!$("#map").hidden;action("map").classList.toggle("active",!$("#map").hidden);drawMap();return;
       case "fit":fit();return save();
       case "plus":return zoom(board.view.z*1.25);
       case "minus":return zoom(board.view.z/1.25);
       case "actual":return zoom(1);
       case "tidy":{
-        const list=selected.size>1?chosen():board.items;
+        const list=selected.size>1?chosen():board.items.filter(cardOnly);
         if(!list.length)return;
         remember();const origin=bounds(list);arrange(list);
         for(const a of list){a.x+=origin.x;a.y+=origin.y}
@@ -2208,7 +2276,6 @@ export async function createStudio(app,api) {
       case "animate":return setMode("img2video");
       case "reference":return setMode("ref2video");
       case "reuse":fillDraft(o.params);saveDraft();prompt.focus();return;
-      case "useNote":prompt.value=o.text;saveDraft();prompt.focus();return;
       case "preview":case "grab":return preview(o);
       case "download":return download(url(o),nameOf(o));
       case "duplicate":return duplicate();
@@ -2219,15 +2286,16 @@ export async function createStudio(app,api) {
       case "help":return popup("画布操作",
         "<p>图片节点点「详细参数」可调整采样、重绘、负面提示词等。图生图选择「场景四视图」后，分别调整右侧、背面、左侧的重绘强度及方向描述。左上保留参考图，其余方向由模型推断。</p>"+
         "<p>文生图和图生图的提示词框上方可以选「老版 · INT8 + FP8」或「新版 · 双 BF16」。新节点和以前没有选择的节点默认用老版。四视角也使用所选模型，每个节点单独记住选择。</p>"+
-        "<p>点左侧「＋」→「前缀提示词」，在蓝色卡片里输入共用文字，也可点「放大编辑」。从右侧 + 拉线到一个或多个生成节点。多条前缀按连线顺序排在便签和节点正文之前，可在下方用 ‹ › 调整。双击蓝线只断开这条连接，已入队任务不受影响。</p>"+
-        "<p>从图片或便签右侧的 + 拖到生成节点，可共享素材。拖到空白处新建分支。双击输入线断开。选节点后，在底部调整顺序、填写提示词。参考图生视频可接 1 至 9 张图，图生视频接首帧和可选尾帧。</p>"+
+        "<p>点左侧「＋」→「前缀提示词」，在蓝色卡片里输入共用文字，也可点「放大编辑」。从右侧 + 拉线到一个或多个生成节点。多条前缀按连线顺序排在节点正文之前，可在下方用 ‹ › 调整。双击蓝线只断开这条连接，已入队任务不受影响。</p>"+
+        "<p>点节点右上角的便签图标，或选中节点按 N，在旁边查看和编辑备注。可同时展开多个，拖动标题栏调整位置，再点图标收起。备注不会送入生成。左侧便签按钮可查看未绑定的旧记录。</p>"+
+        "<p>从图片右侧的 + 拖到生成节点，可共享素材。拖到空白处新建分支。双击输入线断开。选节点后，在底部调整顺序、填写提示词。参考图生视频可接 1 至 9 张图，图生视频接首帧和可选尾帧。</p>"+
         "<p>图生图里输入 @ 选底图，点击缩略图可更换。一个图生图节点只用一张底图，换图会更新该节点的所有底图引用。双击素材标题或按 F2 改名。弹窗内选中文字按 Ctrl + C，或点「复制文字」。</p>"+
         "<p>在文生图或图生图里选择「四视角设定图」，或在自动布局下写「左边面部特写，右边正面、侧面、背面全身图」。图生图请指定底图为正面头像或正面全身。特写与正面共用脸部图像，侧面和背面按描述生成。8K 采用 2 倍放大。</p>"+
         "<p>在「角色音色库」为同名角色图统一绑定声音，紫色虚线代表自动跟随，双击仅本镜关闭。手动指定优先，未绑定时由 MiniMax H3 自动生成音色。点左侧麦克风录制或导入录音，从录音卡右侧 + 拖到视频节点。文生视频和图生视频可接一条录音。参考图生视频中可直接拖到镜头内人物缩略图，或在下方选择录音对应的角色，最多 3 个。双击紫色实线断开单镜指定，自动跟随音色库。音色与背景音乐可分开设置。</p>"+
         "<p>输入总时长 1 至 30 秒，支持小数。帧数根据时长和帧率自动计算。15 秒以内一次生成，超过 15 秒自动分段并合并。提示词上方可切换 H3 模型。老版融合 INT8 默认 8 步。剪枝 BF16 和原版双 BF16 默认 14 步，生成设置可切换 10 步预览或 20 步完整采样。视频细节可选清晰、轻柔或关闭。成片音轨选择静音会跳过原声和混音。</p>"+
         "<p>「队列」里能看到实际采样步数与估算总进度，长视频会标明当前片段和合成阶段。可调整等待顺序，或切到「已完成」找作品。点「强制中断」再点「确认中断」可停止运行。中断或失败的多段任务可选中卡片点「继续生成」。Shift + F 整理全部卡片。</p>"+
         "<dl><dt>滚轮 / F</dt><dd>以指针为中心缩放 / 查看全部</dd><dt>按住空格拖动</dt><dd>平移画布，也可以使用中键</dd><dt>V / H / B / C</dt><dd>选择、抓手、画笔、框选合成</dd>"+
-        "<dt>拖动空白处</dt><dd>框选，按 Shift 追加选择</dd><dt>双击</dt><dd>预览素材或编辑便签</dd><dt>Ctrl + V</dt><dd>粘贴剪贴板中的图片</dd>"+
+        "<dt>拖动空白处</dt><dd>框选，按 Shift 追加选择</dd><dt>双击</dt><dd>预览素材</dd><dt>Ctrl + V</dt><dd>粘贴剪贴板中的图片</dd>"+
         "<dt>Ctrl + D / Delete</dt><dd>复制 / 从画布移除</dd><dt>Ctrl + Z / Y</dt><dd>撤销 / 重做</dd><dt>Ctrl + Enter</dt><dd>提交生成任务</dd></dl>"+
         "<p>选中图片可重绘、生成视频或送到工作流。合成会使用视频当前显示的画面。画布保存布局与文件引用，移除卡片不会删除原文件。</p>");
     }
@@ -2267,6 +2335,7 @@ export async function createStudio(app,api) {
     const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
     e.stopImmediatePropagation();
     if(e.isComposing||e.keyCode===229)return;
+    if(memos.key(e,flush))return;
     if(mention.key(e))return;
     if(root.activeElement===prompt&&prompt.editorKey(e))return;
     if(k==="escape"&&root.activeElement?.matches(".manualCopy")){
@@ -2306,9 +2375,9 @@ export async function createStudio(app,api) {
     if(k==="f2"&&!mod&&current()?.path){e.preventDefault();assetMenu.hidden=true;renameCard(current());return}
     if(!mod&&e.shiftKey&&k==="f"){e.preventDefault();if(!e.repeat)perform("organize").catch(fail);return}
     if(k===" "){e.preventDefault();space=true;main.classList.add("space");return}
-    if(mod&&k==="a"){e.preventDefault();selected=new Set(board.items.map(o=>o.id));mark();return}
+    if(mod&&k==="a"){e.preventDefault();selected=new Set(board.items.filter(cardOnly).map(o=>o.id));mark();return}
     const id=mod?({z:e.shiftKey?"redo":"undo",y:"redo",d:"duplicate"})[k]:
-      ({f:"fit",h:"hand",v:"pointer",b:"pen",c:"crop",n:"note",delete:"delete",backspace:"delete","=":"plus","-":"minus"})[k];
+      ({f:"fit",h:"hand",v:"pointer",b:"pen",c:"crop",n:"nodeMemo",delete:"delete",backspace:"delete","=":"plus","-":"minus"})[k];
     if(id){e.preventDefault();if(!e.repeat)perform(id).catch(fail)}
   }
   function release(){if(drag?.op==="wire")finishWire(null);space=false;main.classList.remove("space")}
@@ -2319,6 +2388,7 @@ export async function createStudio(app,api) {
     if(!panel.open)return;
     e.stopImmediatePropagation();
     if(cleaner.open||queueUI.confirming||!shade.hidden||!e.clipboardData)return;
+    if(root.activeElement?.closest(".nodeMemoPanel"))return;
     if(root.activeElement===prompt&&e.clipboardData.types.includes("text/plain")){
       e.preventDefault();prompt.pastePlain(e.clipboardData.getData("text/plain"));return;
     }
@@ -2332,6 +2402,7 @@ export async function createStudio(app,api) {
   window.addEventListener("pagehide",()=>{if(dirty)flush()});
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&dirty)flush()});
   function close(){
+    memos.reset();
     if(dirty)flush();
     queueUI.hide();mention.hide();release();dismiss();panel.close();panel.querySelectorAll("video,audio").forEach(m=>m.pause());
     const u=new URL(location.href);if(u.searchParams.has("infinite")){u.searchParams.delete("infinite");window.history.replaceState(window.history.state,"",u)}
@@ -2343,11 +2414,12 @@ export async function createStudio(app,api) {
       let draftState=cached?JSON.parse(cached):null;
       const recover=draftState&&draftState.revision===(disk?.revision||null);
       state=recover?draftState:disk||{version:1,revision:null,links:true,boards:[fresh("最近创作")]};
+      const upgraded=upgradeNotes(state);
       const first=!recover&&!disk;
       panel.showModal();toggleLibrary(false);
       activate(state.boards.find(b=>b.id===state.active)||state.boards[0]);
       if(first){fit();save()}
-      else if(recover)save();
+      else if(recover||upgraded)save();
       else saved.textContent="已保存";
     }else panel.showModal();
     main.focus({preventScroll:true});view();if(!pending().length)queueUI.refresh();poll();

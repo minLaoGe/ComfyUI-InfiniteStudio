@@ -47,6 +47,8 @@ Group scenes, characters, props and shots. Reuse one master reference per charac
 
 Connect each input to the shot that uses it. Check @ mentions, picture order, first and last frames, voice assignments and the order of clips for 视频合一. Reference video supports up to nine images. Keyframe video supports up to two. Leave clearly named slots for missing files and report them. Never invent generated outputs. For 60 fps delivery, set the output rate to 60 and verify interpolation nodes and RIFE weights. If I request native H3 audio, leave TTS, voice samples and background music unassigned.
 
+Put each shot's generation prompt in the node editor. Keep any translations and revision comments in the node notes. Copy the combined prompt and check that it contains only the shared prefixes and the shot text.
+
 Wait for 已保存, refresh and verify the board. Report each shot's connected input count, missing assets, fps and duration. Show me the location of the next button. Prepare the board only. Do not generate images or videos, retry jobs or join clips. I will click those buttons myself.
 ```
 

@@ -8,17 +8,16 @@ const voiceModeError="录音只能连接到视频节点，请切换模式或断�
 const narratorLimitError="文生视频和图生视频仅支持一条录音，请先断开已有录音线";
 const voiceLimitError="每个镜头最多连接 3 条录音，请先断开一条录音线";
 const voiceConflict="这个角色已有录音，请先取消原有指定或选择其他角色";
-export const sourceOK=o=>["image","slot","note","prefix","voice"].includes(o?.kind);
+export const sourceOK=o=>["image","slot","prefix","voice"].includes(o?.kind);
 export const inputGroup=o=>isPicture(o)?"picture":o.kind;
 // Only the submitted job gets the merged text. Never append to the editor draft.
 export function composePrompt(list,local){
   const join=parts=>parts.filter(s=>s?.trim()).join("\n");
-  const textOf=kind=>list.filter(o=>o.kind===kind).map(o=>o.text);
-  const promptPrefix=join(textOf("prefix"));
-  return {promptPrefix,prompt:join([promptPrefix,...textOf("note"),local])};
+  const promptPrefix=join(list.filter(o=>o.kind==="prefix").map(o=>o.text));
+  return {promptPrefix,prompt:join([promptPrefix,local])};
 }
 export const refName=o=>o.kind==="prefix"?(o.text?.trim().split(/\r?\n/,1)[0].slice(0,26)||"空前缀"):
-  o.name || (o.kind==="note"?"提示词":o.path?.split("/").pop()?.replace(/\.[^./]+$/,"")||"待选图片");
+  o.name || (o.kind==="note"?"备注":o.path?.split("/").pop()?.replace(/\.[^./]+$/,"")||"待选图片");
 export const inputs=(node,items)=>{
   const map=new Map(items.map(o=>[o.id,o]));
   return node.inputs.map(id=>map.get(id)).filter(Boolean);
@@ -67,9 +66,9 @@ function singleActor(list){
   return refs.length===1&&refs[0].kind==="image"?refs[0].id:"";
 }
 export function canConnect(node,from,items,actorId){
-  if(node?.kind!=="flow"||!sourceOK(from))return "将图片、前缀、便签或录音连接到生成节点";
+  if(node?.kind!=="flow"||!sourceOK(from))return "将图片、前缀或录音连接到生成节点";
   if(node.inputs.includes(from.id))return "这张卡片已连接";
-  if(from.kind==="note"||from.kind==="prefix")return "";
+  if(from.kind==="prefix")return "";
   if(isVoice(from)){
     const list=inputs(node,items);
     if(["txt2video","img2video"].includes(node.draft.mode))return list.some(isVoice)?narratorLimitError:"";
@@ -91,7 +90,7 @@ export function connect(node,from,items,actorId){
     return;
   }
   node.inputs.push(from.id);
-  if(from.kind==="note"||from.kind==="prefix")return;
+  if(from.kind==="prefix")return;
   if(node.draft.mode==="txt2img")node.draft.mode="img2img";
   if(["txt2video","img2video"].includes(node.draft.mode))node.voiceTargets={};
   if(node.draft.mode==="txt2video"||pictures(node,items).length>2)node.draft.mode="ref2video";
@@ -122,8 +121,11 @@ export function resolveInputs(node,items){
   delete params.mutedVoices;
   delete params.h3Prompt;
   delete params.promptPrefix;
-  const list=inputs(node,items);
-  if(list.length!==node.inputs.length)throw new Error("有输入已移除，请重新连接");
+  // Legacy boards use input IDs to associate notes with a shot. Validate the
+  // original links first, then omit notes without rewriting the saved graph.
+  const linked=inputs(node,items);
+  if(linked.length!==node.inputs.length)throw new Error("有输入已移除，请重新连接");
+  const list=linked.filter(o=>o.kind!=="note");
   const refs=list.filter(isPicture),audio=list.filter(isVoice),limit=limits[params.mode];
   if(audio.length&&["txt2video","img2video"].includes(params.mode)){
     if(audio.length>1)throw new Error(narratorLimitError);
@@ -136,7 +138,7 @@ export function resolveInputs(node,items){
   const missing=refs.filter(o=>!o.path);
   if(missing.length)throw new Error("请先填入图片 · "+missing.map(refName).join("、"));
   const {prompt,promptPrefix}=composePrompt(list,params.prompt);
-  if(!prompt)throw new Error("请填写提示词，或连接写有内容的前缀或便签");
+  if(!prompt)throw new Error("请填写提示词，或连接写有内容的前缀");
   params.prompt=prompt;
   if(promptPrefix)params.promptPrefix=promptPrefix;
   const bound=params.mode==="ref2video"?bindPrompt(params.prompt,refs,params.mentions):null;

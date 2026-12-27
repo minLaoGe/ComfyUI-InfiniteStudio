@@ -3,7 +3,7 @@ import {queueProgress} from "./progress.mjs?v=studio20-image1";
 export function sortQueue(rows){
   return rows.slice().sort((a,b)=>Number(a[0])-Number(b[0])||(a[1]<b[1]?-1:a[1]>b[1]?1:0));
 }
-export function queuePanel({root,api,request,notify,find,go,active,copyButton,getCompleted=()=>[],onResult=()=>{},onInterrupt=()=>{},onDequeue=()=>{}}){
+export function queuePanel({root,api,request,notify,previewMedia,find,go,active,copyButton,getCompleted=()=>[],onResult=()=>{},onInterrupt=()=>{},onDequeue=()=>{}}){
   const q=s=>root.querySelector(s),panel=q("#queuePanel"),rows=q("#queueRows"),note=q("#queueNote");
   const create=(tag,text,cls)=>{
     const el=panel.ownerDocument.createElement(tag);
@@ -92,14 +92,16 @@ export function queuePanel({root,api,request,notify,find,go,active,copyButton,ge
     const {id,title,board,summary,created,url,video,name}=result;
     const el=create("article",null,"queueItem queueResult");
     const thumb=create("div",null,"resultThumb");
-    const media=create(video?"video":"img");
-    if(video){
-      media.muted=true;media.playsInline=true;media.preload="metadata";
-    }else{
-      media.loading="lazy";media.decoding="async";media.alt=name||title||"";
+    const media=previewMedia?.(url,!!video,false,name||title||"")||create(video?"video":"img");
+    if(!previewMedia){
+      if(video){
+        media.muted=true;media.playsInline=true;media.preload="metadata";
+      }else{
+        media.loading="lazy";media.decoding="async";media.alt=name||title||"";
+      }
+      media.onerror=()=>{thumb.textContent="预览不可用"};
+      media.src=video&&!url.includes("#")?url+"#t=0.05":url;
     }
-    media.onerror=()=>{thumb.textContent="预览不可用"};
-    media.src=video&&!url.includes("#")?url+"#t=0.05":url;
     thumb.append(media,create("span",video?"视频":"图片"));
     const copy=create("div",null,"resultCopy");
     const heading=create("b",title||name||"未命名作品");

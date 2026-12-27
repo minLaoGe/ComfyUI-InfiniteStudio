@@ -4,11 +4,23 @@
 
 Open **无限画布** from the ComfyUI toolbar or right-click menu. Alternatively, append `?infinite=1` to the homepage URL. Select **返回工作流** at the top right to return to the original graph. The Chinese labels below match the controls in the plugin.
 
-[Shared prompts](#use-a-shared-prefix) · [Image settings](#adjust-image-settings) · [Character views](#get-four-views-of-a-character) · [Scene views](#get-four-views-of-a-scene) · [Voices and music](#assign-voices-and-optional-background-audio) · [Queue](#monitor-resume-and-join) · [Joining clips](#join-separate-clips) · [Backup and cleanup](#back-up-and-clear-a-board)
+[High performance](#high-performance-mode) · [Node notes](#node-notes) · [Shared prompts](#use-a-shared-prefix) · [Image settings](#adjust-image-settings) · [Character views](#get-four-views-of-a-character) · [Scene views](#get-four-views-of-a-scene) · [Voices and music](#assign-voices-and-optional-background-audio) · [Queue](#monitor-resume-and-join) · [Joining clips](#join-separate-clips) · [Backup and cleanup](#back-up-and-clear-a-board)
 
 ## Start with the built-in example
 
 Click the board title at the top left and select **Example · Rainy Teahouse** or **示例 · 雨巷茶馆**. Each creates a separate board with one shared prompt prefix, two text-to-image nodes and two blue wires. Change the lighting description on the blue card and watch both previews update. Wait for **已保存** (Saved), then refresh to check that the change and both wires persist. Opening the example needs no media files and queues no jobs. See [worked examples](EXAMPLES.en.md) for more exercises.
+
+## High performance mode
+
+Use the lightning bolt beside the zoom controls to toggle **高性能** (High performance). This mode is on by default. The canvas loads nearby image thumbnails and static video posters on demand. At low zoom levels, small cards may show placeholders. Zoom in for a preview or double-click an asset to open the original image or play the video. Generation and compositing still use the original files.
+
+## Node notes
+
+1. Click the note icon at the top right of a node or select the node and press `N`. Edit the note beside the node. You can keep several panels open at once. Drag a panel's header to move it or double-click the header to restore automatic placement.
+2. Click **+** to add another note. Click **×** or the note icon again to collapse the panel. A gold dot marks nodes with notes. Notes save automatically with the board and start collapsed when you switch or reopen boards.
+3. **Notes stay out of generation prompts.** For example, put `A small boat passes under a stone bridge.` in the node prompt and “一叶小舟穿过石桥” in the note. Write and update translations manually.
+
+[Back up the layout and media](#back-up-and-clear-a-board) before upgrading. On first load of an older board, the plugin moves text from notes wired to a generation node to the start of its prompt in connection order. Blue prefix cards stay separate. Use the copy icon above the prompt to verify the combined text. You can still edit the original notes. Changes to a shared note appear on all its nodes. The note icon on the left toolbar shows older notes without an assigned node.
 
 ## Make a two-shot board
 
@@ -32,7 +44,7 @@ Click the board name at the top left to switch boards or choose **新建画布**
 | Select, extend, resize | `V`, drag across empty space, hold Shift to extend. Drag a card's lower-right handle to resize. |
 | Duplicate or remove a card | `Ctrl+D` or Delete. Removing a card leaves files and active jobs intact. |
 | Undo and redo | `Ctrl+Z` and `Ctrl+Y` |
-| Draw, crop or add a note | `B` for brush, `C` to capture a region as a PNG, `N` or double-click empty space for a note. |
+| Draw, crop or edit notes | `B` for brush, `C` to capture a region as a PNG, `N` to toggle the selected node's notes. |
 | Rename media | `F2`, **重命名**, or double-click the title. Enter saves and Esc cancels. **恢复原名** restores the original display name. |
 | Send an asset to the node editor | **发到工作流** adds a LoadImage or LoadVideo node to the current graph. |
 | Submit a job | **生成** or `Ctrl+Enter` in the main editor. This uses your local queue. |
@@ -45,7 +57,7 @@ Choose **+** on the left to add a node. Drag from **+** on a source card to a ta
 
 | On-screen mode | Input |
 | --- | --- |
-| 文生图 · Text to image | A prompt, with optional prefix and notes |
+| 文生图 · Text to image | A prompt with an optional prefix |
 | 图生图 · Image to image | One source image |
 | 文生视频 · Text to video | A prompt without reference images |
 | 图生视频 · Image to video | One opening frame, optionally followed by one ending frame |
@@ -58,7 +70,7 @@ The chain icon toggles wire visibility. Input wires determine which assets a sho
 
 1. Open **+ → 前缀提示词** or click the blue T-arrow tool. Write shared style or lighting instructions. Drag the title to move it and use **放大编辑** for long text.
 2. Connect the blue card to the shots that should share it. For instance, put “Ink wash, pale morning mist” on the card and “A small boat passes under a stone bridge” on a shot.
-3. The editor combines nonempty prefixes in connection order, followed by notes and then the shot text. Use **‹** and **›** on blue tags to change one shot's order. Copy the combined prompt to verify it.
+3. The editor combines nonempty prefixes in connection order, followed by the shot text. Use **‹** and **›** on blue tags to change one shot's order. Copy the combined prompt to verify it.
 4. Edits update connected previews. Previously submitted jobs keep their original text. Double-click a blue wire or click **×** to remove that connection.
 
 All five generation modes accept shared prefixes. A Chinese four-view instruction in the prefix can trigger automatic layout. Connect images and recordings separately.
@@ -175,7 +187,7 @@ Default locations are relative to the ComfyUI data directory. Custom directories
 
 | Data | Default path |
 | --- | --- |
-| Layout, prompts and file references | `user/default/InfiniteStudio/boards.json` |
+| Layout, prompts, notes and file references | `user/default/InfiniteStudio/boards.json` |
 | Imported files, captured frames and composites | `input/InfiniteStudio` |
 | Images, video and tail frames | `output/InfiniteStudio/Images`, `Video` and `Frames` |
 | Segment checkpoints | `output/InfiniteStudio/Segments` |

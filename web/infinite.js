@@ -4,7 +4,7 @@ import { api } from "../../scripts/api.js";
 let studio;
 async function openBoard() {
   try {
-    studio ??= import("./studio.mjs?v=studio20-image1").then(m => m.createStudio(app, api));
+    studio ??= import("./studio.mjs?v=memo2").then(m => m.createStudio(app, api));
     (await studio).open();
   } catch (e) {
     studio = null;
