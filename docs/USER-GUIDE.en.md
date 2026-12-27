@@ -4,7 +4,7 @@
 
 Open **无限画布** from the ComfyUI toolbar or right-click menu. Alternatively, append `?infinite=1` to the homepage URL. Select **返回工作流** at the top right to return to the original graph. The Chinese labels below match the controls in the plugin.
 
-[High performance](#high-performance-mode) · [Node notes](#node-notes) · [Shared prompts](#use-a-shared-prefix) · [Image settings](#adjust-image-settings) · [Character views](#get-four-views-of-a-character) · [Scene views](#get-four-views-of-a-scene) · [Voices and music](#assign-voices-and-optional-background-audio) · [Queue](#monitor-resume-and-join) · [Joining clips](#join-separate-clips) · [Backup and cleanup](#back-up-and-clear-a-board)
+[High performance](#high-performance-mode) · [Image tags](#tag-images-on-the-canvas) · [Node notes](#node-notes) · [Shared prompts](#use-a-shared-prefix) · [Image settings](#adjust-image-settings) · [Character views](#get-four-views-of-a-character) · [Scene views](#get-four-views-of-a-scene) · [Voices and music](#assign-voices-and-optional-background-audio) · [Queue](#monitor-resume-and-join) · [Joining clips](#join-separate-clips) · [Backup and cleanup](#back-up-and-clear-a-board)
 
 ## Start with the built-in example
 
@@ -21,6 +21,8 @@ Use the lightning bolt beside the zoom controls to toggle **高性能** (High pe
 3. **Notes stay out of generation prompts.** For example, put `A small boat passes under a stone bridge.` in the node prompt and “一叶小舟穿过石桥” in the note. Write and update translations manually.
 
 [Back up the layout and media](#back-up-and-clear-a-board) before upgrading. On first load of an older board, the plugin moves text from notes wired to a generation node to the start of its prompt in connection order. Blue prefix cards stay separate. Use the copy icon above the prompt to verify the combined text. You can still edit the original notes. Changes to a shared note appear on all its nodes. The note icon on the left toolbar shows older notes without an assigned node.
+
+Note panels, text and connectors pan and zoom with the canvas. Use the wheel over a long note to scroll through it, or hold Ctrl while scrolling to zoom the canvas.
 
 ## Make a two-shot board
 
@@ -50,6 +52,32 @@ Click the board name at the top left to switch boards or choose **新建画布**
 | Submit a job | **生成** or `Ctrl+Enter` in the main editor. This uses your local queue. |
 
 Renaming updates bound @ mentions while preserving connections and voice assignments. It leaves the original file and submitted jobs unchanged. To copy a full prompt with line breaks and mentions, click the double-page icon. Dialogs also offer **复制文字**. If the browser blocks clipboard access, press `Ctrl+C` in the selected text field.
+
+## Find resources on the current board
+
+Use **资源导航** on the right or press **Ctrl+F** to search names, filenames and memo text. Filter by type and click a result to select and frame it on the canvas. Arrow keys move between results and Enter jumps to the selection. Duplicate placements remain separate. Press Escape to clear the search text, then any tag filter, then collapse the panel. Click **资源** to reopen it. On narrow screens the panel closes after a jump.
+
+## Tag images on the canvas
+
+Try this with the warm and cool wide shots from Rainy Teahouse. Drag them onto a board and name them **茶馆全景** and **茶馆全景 · 冷色**. You can also use your own images. No generation is required.
+
+**1. Select an image.** Click the warm shot, then **标签** at the left end of the selection toolbar. You can also right-click the image and choose **编辑标签**. Both controls work when the sidebar is closed.
+
+![Selected wide shot with the tag button on the toolbar and Edit tags on the context menu](image-tags-entry.jpg)
+
+**2. Choose a category and add custom tags.** Check the preview, select **场景** (scene), enter `暖光，第一章` (warm light, chapter one), then press Enter or click **添加**. Click **完成** to save or Esc to cancel.
+
+![Scene selected with two custom tags in the input](image-tags-editor.jpg)
+
+Select any combination of **角色** (character), **道具** (prop) and **场景** (scene). Separate custom tags with spaces or commas. Reuse them by clicking an existing tag on another image on this board. **全部** (all) and **未标记** (untagged) are reserved filters.
+
+**3. Find the card.** Press Ctrl+F, choose **图片** then **场景**, and search for `#暖光 茶馆`. Only the warm shot matches this example. Click the result to frame the card.
+
+![One result in the sidebar after filtering by scene, warm light and the teahouse name](image-tags-filter.jpg)
+
+- You can also enter `#场景 #暖光 茶馆` under **全部** or **图片**. All hashtags must match complete tags. Plain words can match part of a name. Click the tag icon on an image row to edit its tags.
+- Suggestions use the image name, generation settings and source nodes. Choose **清空** to keep an image untagged or **恢复自动** to restore suggestions, then confirm with **完成**.
+- The board saves tags per placement, even for copies of the same file. Undo and redo work without changing the image, prompts or connections.
 
 ## Wire inputs and share prompts
 
@@ -164,6 +192,12 @@ Under **视频细节**, **清晰** applies adaptive sharpening before interpolat
 5. Open **音色 / BGM** and select **背景音乐**. Choose the file, preview it, adjust volume and click **保存音乐**. The mix retains source audio. Longer tracks use the first 30 seconds and shorter ones loop across segments. Selecting **静音** under **成片音轨** skips both original audio and mixing.
 
 The optional **声音生成** (Speech generation) control appears only with a compatible speech backend installed separately. H3 can generate audio independently.
+
+## Queue a batch
+
+The three toolbar counts reflect the current board. **一键图片生成** queues every image node and **一键视频生成** queues every video node, including earlier versions and shots with results. **仅生成未出片** queues only video nodes with no video result card, including interrupted shots. Removing the last video result makes a shot eligible again.
+
+Jobs run in numbered order, with ties sorted from top to bottom and then left to right. The buttons skip running and queued nodes. Open the queue to review submission errors. Joining clips remains a separate action.
 
 ## Monitor, resume and join
 

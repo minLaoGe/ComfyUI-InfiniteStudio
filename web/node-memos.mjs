@@ -36,10 +36,10 @@ export function memoIndex(items){
   return {byId,groups};
 }
 const css=`
-  .item.hasMemoButton>.caption{padding-right:clamp(33px,calc(34px * var(--inv)),55px)}
+  .item.hasMemoButton>.caption{padding-right:34px}
   .item.flow .flow-copy{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
   .item .nodeMemoToggle{
-    --sz:clamp(25px,calc(26px * var(--inv)),44px);
+    --sz:26px;
     position:absolute;z-index:2;top:calc(-1 * var(--sz) - 4px);right:0;
     width:var(--sz);height:var(--sz);min-width:0;padding:0;
     background:#23282c;color:#a6b1b5;border:1px solid #41494f;border-radius:7px;
@@ -51,7 +51,7 @@ const css=`
   .nodeMemoToggle.hasText,#tools [data-do=note].hasText{color:#ffd37e;background:#393226;border-color:#665331}
   .nodeMemoToggle.hasText::after{content:"";width:18%;aspect-ratio:1;position:absolute;top:-7%;right:-5%;border-radius:50%;background:#ffd071;box-shadow:0 0 0 2px #1c1e21}
   .item .nodeMemoToggle:is(:hover,[aria-expanded=true]){color:#38290d;background:#ffda8c;border-color:#ffdc99}
-  .memoLayer{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+  .memoLayer{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:visible}
   .memoLayer>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;stroke:#cba864;stroke-width:1.4}
   .nodeMemoPanel{
     pointer-events:auto;position:absolute;display:flex;flex-direction:column;
@@ -85,7 +85,7 @@ function button(cls,title,svg,parent){
 }
 export function installMemos({root,main,world,icon,action,board,remember,save,notify}){
   node("style","memoStyle",root).textContent=css;
-  const layer=node("div","memoLayer",main),open=new Map(),buttons=new Map();
+  const layer=node("div","memoLayer",world),open=new Map(),buttons=new Map();
   const ns="http://www.w3.org/2000/svg",lines=document.createElementNS(ns,"svg");
   lines.setAttribute("aria-hidden","true");layer.append(lines);
   const loose=root.querySelector('#tools [data-do="note"]');
@@ -114,38 +114,41 @@ export function installMemos({root,main,world,icon,action,board,remember,save,no
   function schedule(){if(open.size&&!frame)frame=requestAnimationFrame(layout)}
   function layout(){
     frame=0;if(!open.size||!main.isConnected)return;
-    const box=main.getBoundingClientRect(),width=box.width,height=box.height;
-    if(!width||!height)return;
-    const rect=el=>{const r=el.getBoundingClientRect();return {x:r.left-box.left,y:r.top-box.top,w:r.width,h:r.height}};
-    const dock=rect(root.querySelector("#dock"));
-    const blocked=[dock,rect(root.querySelector("#tools"))],placed=[];
-    // Read existing geometry in one pass. Keep text at legible screen size at any zoom.
+    const box=world.getBoundingClientRect(),z=board().view.z;
+    const rect=el=>{const r=el.getBoundingClientRect();return {x:(r.left-box.left)/z,y:(r.top-box.top)/z,w:r.width/z,h:r.height/z}};
+    const viewport=rect(main);
+    if(!viewport.w||!viewport.h)return;
+    const blocked=[rect(root.querySelector("#dock")),rect(root.querySelector("#tools"))],placed=[];
+    // Choose a visible spot once. Keep offsets in the same units as the cards.
     const boxes=Array.from(open.values(),e=>{
       const owner=buttons.get(e.id)?.closest(".item");
-      return {e,host:owner?rect(owner):null,anchor:rect(buttons.get(e.id)||loose)};
+      return {e,host:owner?rect(owner):null,anchor:owner?rect(buttons.get(e.id)):null};
     });
     const obstacles=[];
-    if(buttons.size<180)for(const b of buttons.values())obstacles.push(rect(b));
+    if(buttons.size<180&&boxes.some(({e})=>!e.offset))for(const b of buttons.values())obstacles.push(rect(b));
     for(const {e,host,anchor} of boxes){
       const pinned=e.id===shelf;
-      if(!pinned&&(!host||host.x>width||host.y>height||host.x+host.w<0||host.y+host.h<0)){
-        e.el.hidden=true;e.line.setAttribute("d","");continue;
+      if(!pinned&&!host)continue;
+      const x=pinned?0:anchor.x+anchor.w/2,y=pinned?0:anchor.y+anchor.h/2;
+      const w=304,h=e.h;
+      if(!e.offset){
+        const pad=8/z;
+        const place=(xx,yy)=>({x:clamp(xx,viewport.x+pad,viewport.x+viewport.w-w-pad),
+          y:clamp(yy,viewport.y+pad,viewport.y+viewport.h-h-pad),w,h});
+        const candidates=pinned?[place(viewport.x+80/z,viewport.y+64/z)]:[
+          place(host.x+host.w+23,y-18),place(host.x-w-23,y-18),
+          place(host.x+host.w-w,host.y+host.h+19),place(host.x+host.w-w,y-h-26),
+          place(host.x+host.w+23,y-h+18),place(host.x-w-23,y-h+18)
+        ];
+        const cost=a=>placed.reduce((s,b)=>s+10*area(a,b),0)+blocked.reduce((s,b)=>s+5*area(a,b),0)+
+          obstacles.reduce((s,b)=>s+70*area(a,b),0)+(host?area(a,host):0);
+        let best=candidates[0],score=cost(best);
+        for(const a of candidates.slice(1)){const s=cost(a);if(s<score){best=a;score=s}}
+        e.offset={x:best.x-x,y:best.y-y};
       }
-      const x=clamp(anchor.x+anchor.w/2,0,width),y=clamp(anchor.y+anchor.h/2,0,height);
-      const w=Math.min(304,width-16),h=Math.min(e.h,Math.max(90,height-24));
-      const place=(xx,yy)=>({x:clamp(xx,8,width-w-8),y:clamp(yy,8,height-h-8),w,h});
-      const candidates=pinned?[place(80,64)]:[
-        place(host.x+host.w+23,y-18),place(host.x-w-23,y-18),
-        place(host.x+host.w-w,host.y+host.h+19),place(host.x+host.w-w,y-h-26),
-        place(host.x+host.w+23,y-h+18),place(host.x-w-23,y-h+18)
-      ];
-      const cost=a=>placed.reduce((s,b)=>s+10*area(a,b),0)+blocked.reduce((s,b)=>s+5*area(a,b),0)+
-        obstacles.reduce((s,b)=>s+70*area(a,b),0)+(host?area(a,host):0);
-      let best=candidates[0],score=cost(best);
-      for(const a of candidates.slice(1)){const s=cost(a);if(s<score){best=a;score=s}}
-      if(e.offset)best=place(x+e.offset.x,y+e.offset.y);
-      placed.push(best);e.at={...best,ax:x,ay:y};e.el.hidden=false;
-      Object.assign(e.el.style,{width:w+"px",maxHeight:h+"px",transform:"translate("+Math.round(best.x)+"px,"+Math.round(best.y)+"px)"});
+      const best={x:x+e.offset.x,y:y+e.offset.y,w,h};
+      placed.push(best);
+      Object.assign(e.el.style,{width:w+"px",maxHeight:h+"px",transform:"translate("+best.x+"px,"+best.y+"px)"});
       const endX=clamp(x,best.x,best.x+w),endY=clamp(y,best.y+13,best.y+Math.min(36,h-4));
       e.line.setAttribute("d",pinned?"":"M "+x+" "+y+" L "+endX+" "+endY);
     }
@@ -235,11 +238,16 @@ export function installMemos({root,main,world,icon,action,board,remember,save,no
     };
     let drag;
     header.onpointerdown=ev=>{
-      if(ev.button!==0||ev.target.closest("button")||!e.at)return;
+      if(ev.button!==0||ev.target.closest("button")||!e.offset)return;
       ev.preventDefault();header.setPointerCapture(ev.pointerId);
-      drag={dx:e.at.x-e.at.ax-ev.clientX,dy:e.at.y-e.at.ay-ev.clientY};
+      drag={x:ev.clientX,y:ev.clientY,start:e.offset};
     };
-    header.onpointermove=ev=>{if(drag){e.offset={x:ev.clientX+drag.dx,y:ev.clientY+drag.dy};schedule()}};
+    header.onpointermove=ev=>{
+      if(!drag)return;
+      const z=board().view.z;
+      e.offset={x:drag.start.x+(ev.clientX-drag.x)/z,y:drag.start.y+(ev.clientY-drag.y)/z};
+      schedule();
+    };
     header.onlostpointercapture=()=>{drag=null};
     header.ondblclick=()=>{e.offset=null;schedule()};
     populate(e);badge(id);layout();
@@ -266,7 +274,12 @@ export function installMemos({root,main,world,icon,action,board,remember,save,no
     }
     schedule();
   }
-  for(const name of ["pointerdown","pointermove","pointerup","pointercancel","click","dblclick","wheel","contextmenu","dragover","drop"]){
+  layer.addEventListener("wheel",ev=>{
+    if(ev.ctrlKey||ev.metaKey)return;
+    const scrollable=el=>el&&el.scrollHeight>el.clientHeight;
+    if(scrollable(ev.target.closest("textarea"))||scrollable(ev.target.closest(".memoList")))ev.stopPropagation();
+  });
+  for(const name of ["pointerdown","pointermove","pointerup","pointercancel","click","dblclick","contextmenu","dragover","drop"]){
     layer.addEventListener(name,ev=>{if(name==="drop"||name==="dragover")ev.preventDefault();ev.stopPropagation()});
   }
   // Duplicating a shot must never turn a private remark into a shared edit.
@@ -279,7 +292,26 @@ export function installMemos({root,main,world,icon,action,board,remember,save,no
         x:card.x+card.w+32,y:card.y,w:280,h:166,text:n.text||"",...(n.memoSummary?{memoSummary:true}:{})});
     }
   }
-  return {refresh,schedule,reset,cloneFor,toggle,toolbar:()=>toggle(shelf),
+  function owners(){
+    const result=new Map();
+    for(const [owner,notes] of groups){
+      for(const n of notes)if(!result.has(n.id))result.set(n.id,owner);
+    }
+    return result;
+  }
+  function reveal(owner,noteId){
+    const id=owner||shelf;
+    if(!open.has(id))toggle(id);
+    const e=open.get(id);
+    if(!e)return;
+    e.offset=null;e.el.style.zIndex=++front;layout();
+    const field=[...e.list.querySelectorAll("textarea")].find(f=>f.dataset.noteId===noteId);
+    if(field){
+      e.list.scrollTop=field.parentElement.offsetTop-e.list.offsetTop;
+      field.focus({preventScroll:true});
+    }
+  }
+  return {owners,reveal,refresh,schedule,reset,cloneFor,toggle,toolbar:()=>toggle(shelf),
     toggleCurrent:o=>eligible(o)?toggle(o.id):toggle(shelf),
     key(e,flush){
       const field=root.activeElement;

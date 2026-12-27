@@ -1,7 +1,10 @@
 import {upgradeNotes} from "./note-upgrade.mjs?v=memo2";
-import {installMemos,cardOnly} from "./node-memos.mjs?v=memo2";
+import {installMemos,cardOnly} from "./node-memos.mjs?v=tags2";
 import {setupMode,drawSource} from "./fast-mode.mjs";
 import {createHistory} from "./fast-history.mjs";
+import {installResourceNav} from "./resource-nav.mjs?v=tags2";
+import {installTagEditor} from "./image-tags.mjs?v=tags2";
+import {candidates,submitBatch} from "./batch-queue.mjs?v=batchTags2";
 import { adaptModels } from "./models.mjs";
 import {teahouseExample} from "./examples.mjs?v=0.2.0";
 import {imageMarkup,setupImagePanel} from "./image-settings.mjs?v=studio20-image1";
@@ -20,6 +23,7 @@ import {organizeCanvas} from "./layout.mjs?v=studio5";
 import {queuePanel,sortQueue} from "./queue.mjs?v=fast1";
 
 const paths = {
+  tag:"M3 4a1 1 0 0 1 1-1h8l9 9-9 9-9-9zM9.2 8a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 1 1 2.4 0",
   bolt:"M14 2L4 14h7l-1 8 10-12h-7l1-8Z",
   logo:"M12 12C9 8 7.5 6.5 5.5 6.5a5.5 5.5 0 0 0 0 11C10 17.5 14 6.5 18.5 6.5a5.5 5.5 0 0 1 0 11c-2 0-3.5-1.5-6.5-5.5Z",
   back:"M20 12H4m7-7-7 7 7 7", folders:"M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
@@ -94,7 +98,7 @@ export async function createStudio(app,api) {
   const action=id=>$('[data-do="'+id+'"]');
   const css=document.createElement("link");
   css.rel="stylesheet";
-  css.href=new URL("./studio.css?v=studio20-image1",import.meta.url).href;
+  css.href=new URL("./studio.css?v=tags2",import.meta.url).href;
   const loaded=new Promise((ok,fail)=>{css.onload=ok;css.onerror=()=>fail(new Error("无法加载画布样式"))});
   root.append(css);
   const panel=document.createElement("dialog");
@@ -105,11 +109,15 @@ export async function createStudio(app,api) {
   btn("rename","pen","重命名画布")+'<small id="saved"></small><span class="fill"></span>'+
   btn("reel","play","连续播放已合并的完整视频","连续播放")+
   btn("undo","undo","撤销 Ctrl Z")+btn("redo","redo","重做 Ctrl Y")+'<i></i>'+
-  btn("cast","mic","按同名角色图在当前画布复用声音","角色音色库")+btn("newTts","mic","新建语音生成节点","声音生成")+btn("organize","tidy","一键整理整个画布 Shift + F","整理画布")+btn("queue","movie","查看生成队列，调整优先级",'队列 <span id="queueCount">0</span>')+
+  btn("cast","mic","按同名角色图在当前画布复用声音","角色音色库")+btn("newTts","mic","新建语音生成节点","声音生成")+btn("organize","tidy","一键整理整个画布 Shift + F","整理画布")+'<div class="batchActions" role="group" aria-label="当前画布批量入队">'+
+  btn("batchImages","pic","一键图片生成",'<span>一键</span>图片生成<b></b>')+
+  btn("batchVideos","movie","一键视频生成",'<span>一键</span>视频生成<b></b>')+
+  btn("batchMissing","bolt","仅生成未出片",'<span>仅生成</span>未出片<b></b>')+'</div>'+
+  btn("queue","movie","查看生成队列，调整优先级",'队列 <span id="queueCount">0</span>')+
   btn("shared","node","用四个图位和七条线新建画布","四图双镜头")+btn("assets","gallery","素材库","素材库")+btn("exit","node","返回工作流","返回工作流")+'</header>'+
   '<div class="pop" id="queuePanel" hidden><div class="row"><strong>生成队列</strong><span class="fill"></span>'+btn("reloadQueue","refresh","刷新队列")+btn("queueClose","close","关闭队列")+'</div><small id="queueNote"></small><div id="queueRows"></div></div>'+
   '<div id="mentionMenu" role="listbox" aria-label="人物与参考图" class="pop" hidden></div>'+
-  '<div id="assetMenu" class="pop" hidden>'+btn("assetRename","pen","重命名素材 F2","重命名")+btn("assetPreview","expand","放大预览","预览")+'</div>'+
+  '<div id="assetMenu" class="pop" hidden>'+btn("assetRename","pen","重命名素材 F2","重命名")+btn("assetTags","tag","编辑图片标签","编辑标签")+btn("assetPreview","expand","放大预览","预览")+'</div>'+
   '<div id="boards" class="pop" hidden></div>'+
   '<main tabindex="-1"><div id="world"><svg id="wires"></svg><svg id="rubberWire"></svg></div><div id="rubber" hidden></div>'+
   '<div id="blank"><div class="drop">'+icon("upload")+'</div><h2>拖入图片、视频或录音</h2><p>也可以粘贴图片，或在下方输入提示词生成</p>'+
@@ -837,7 +845,7 @@ export async function createStudio(app,api) {
     if(focusFlow())inputList(one,$("#refList"));else $("#refList").hidden=true;
     bar.hidden=!count;bar.replaceChildren();
     if(!count)return;
-    let html="";
+    let html=isImage(one)?btn("imageTags","tag","编辑图片标签","标签"):"";
     if(isJoin(one))html+=btn("label","pen","重命名视频合一","命名");
     else if(one?.kind==="flow"){
       html+=btn("label","pen","重命名生成节点","命名")+btn("branch","copy","保留所有输入，复制为另一个镜头","复制分支");
@@ -869,6 +877,7 @@ export async function createStudio(app,api) {
     if(one?.params?.prompt)bar.append(copyButton(()=>one.params.prompt,"复制原始提示词","复制提示词"));
   }
   function mark(rebuild=false){
+    resources.select(selected.size===1?selected.values().next().value:null);
     for(const el of all(".item"))el.classList.toggle("chosen",selected.has(el.dataset.id));
     context();
     if(rebuild||!speed.active)links();
@@ -1382,13 +1391,13 @@ export async function createStudio(app,api) {
     }
     for(const el of old.values())el.remove();
     for(const id of selected)if(!element(id))selected.delete(id);
-    memos.refresh();
+    memos.refresh();resources.refresh();
     $("#blank").hidden=board.items.some(cardOnly);
     $("#title").textContent=board.title;
     action("reel").hidden=!board.items.some(isReel);
     action("undo").disabled=!undo.length;
     action("redo").disabled=!redo.length;
-    mark(true);view();jobText();
+    batchCounts();mark(true);view();jobText();
   }
   async function assets(type,offset=0){
     const page=await request("/assets?include_tags="+type+"&limit=100&offset="+offset);
@@ -1441,9 +1450,53 @@ export async function createStudio(app,api) {
     library.offset=(library.offset||0)+100;library.more=page.more;
     library.push(...page.items);grid();
   }
+  const resources=installResourceNav({root,panel,icon,board:()=>board,owners:memos.owners,
+    thumbnail:o=>makeMedia(o),closeLibrary:()=>toggleLibrary(false),locate:locateResource,setImageTags});
+  function setImageTags(id,tags){
+    const item=findItem(id);
+    if(!isImage(item)||cleaner.clearing)return;
+    if(conflict)return notify("当前画布已在其他页面更新，请先同步再修改标签");
+    const prev=Array.isArray(item.imageTags)?item.imageTags:null;
+    if(JSON.stringify(prev)===JSON.stringify(tags))return;
+    remember();
+    if(tags===null)delete item.imageTags;
+    else item.imageTags=tags;
+    action("undo").disabled=false;action("redo").disabled=true;
+    save();
+  }
+  function locateResource(id,owner){
+    const row=findItem(id);
+    if(!row)return resources.refresh();
+    const memo=!cardOnly(row);
+    const o=memo?findItem(owner):row;
+    queueUI.hide();mention.hide();
+    $("#settings").hidden=$("#addMenu").hidden=$("#boards").hidden=assetMenu.hidden=true;
+    if(dock.classList.contains("wide"))expandPrompt(false,false);
+    main.focus({preventScroll:true});
+    if(o){
+      selected=new Set([o.id]);mark();
+      // Frame the selection above the actual editor, including its reference strip.
+      const box=main.getBoundingClientRect(),c=center();
+      const top=92,bottom=Math.max(top+70,Math.min(box.bottom,dock.getBoundingClientRect().top)-box.top-16);
+      const z=clamp(Math.min((main.clientWidth-116)/Math.max(1,o.w),(bottom-top)/Math.max(1,o.h)),.0125,1.45);
+      Object.assign(board.view,{x:o.x+o.w/2,y:o.y+o.h/2+(c.y-(top+bottom)/2)/z,z,autoFit:false});
+      view();
+      const el=element(o.id);
+      if(el){
+        el.classList.remove("rnLocated");void el.offsetWidth;
+        el.classList.add("rnLocated");
+        el.onanimationend=()=>el.classList.remove("rnLocated");
+      }
+      save();
+    }
+    if(memo){
+      if(!o)zoom(1);
+      memos.reveal(owner,id);
+    }
+  }
   function toggleLibrary(show){
     if(!show)assetTarget=null;
-    aside.hidden=!show;panel.classList.toggle("library",show);action("assets").classList.toggle("active",show);
+    aside.hidden=!show;resources.library(show);action("assets").classList.toggle("active",show);
     view();if(show)refresh().catch(fail);
   }
   $("#search").oninput=grid;
@@ -1643,7 +1696,7 @@ export async function createStudio(app,api) {
       const job=matchJob(id);
       if(!job)return null;
       const {b,o}=job,f=b.items.find(v=>v.id===o.parent);
-      return {label:(f?.name||modes[o.params.mode])+jobTitle(o),prompt:o.params.prompt,
+      return {label:(o.batchName||f?.name||modes[o.params.mode])+jobTitle(o),prompt:o.params.prompt,
         summary:b.title+" · "+(o.params.mode.endsWith("video")?durationLabel(timing(o.params).frames,timing(o.params).fps)+" · ":"")+o.params.prompt.slice(0,70)};
     },
     go:id=>{
@@ -1656,7 +1709,7 @@ export async function createStudio(app,api) {
   });
   async function enqueue(graph,prompt_id=uid(),task){
     await adaptModels(graph, request);
-    const extra_data=task?{infinite_studio:{task_id:task.plan?.taskId||prompt_id,title:modes[task.params.mode]+jobTitle(task),...(task.params.sheetActive?{sheet:true}:{}),parts:task.plan?.parts.length||1}}:{};
+    const extra_data=task?{infinite_studio:{task_id:task.plan?.taskId||prompt_id,title:(task.title||modes[task.params.mode])+jobTitle(task),...(task.params.sheetActive?{sheet:true}:{}),parts:task.plan?.parts.length||1}}:{};
     const data=await request("/prompt",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:graph,prompt_id,extra_data})});
     if(!data.prompt_id)throw new Error("提交任务时没有收到任务编号");
     return data.prompt_id;
@@ -1692,7 +1745,87 @@ export async function createStudio(app,api) {
     }catch(err){fail(err)}
     finally{joining.delete(source.id);if(b===board)sync()}
   }
+  const batchButtons={images:"batchImages",videos:"batchVideos",missing:"batchMissing"};
+  let batchRunning=false;
+  const batchReport=document.createElement("details");
+  batchReport.id="batchReport";batchReport.hidden=true;
+  $("#queueRows").before(batchReport);
+  function batchCounts(){
+    const tips={
+      images:"所有生图节点入队，包括已有图片和历史版本",
+      videos:"所有视频生成节点入队，包括已出片和历史版本",
+      missing:"只提交当前画布没有视频结果的节点，包括中断和失败的节点"
+    };
+    for(const [mode,id] of Object.entries(batchButtons)){
+      const button=action(id);
+      const {targets}=candidates(board.items,mode);
+      button.querySelector("b").textContent=targets.length;
+      button.title=board.title+" · "+tips[mode]+"。跳过正在运行及排队任务，不含视频合一。";
+      button.disabled=batchRunning||!targets.length;
+    }
+  }
+  async function generateBatch(mode){
+    if(batchRunning||action("generate").disabled||cleaner.clearing)return;
+    if(conflict)return notify("当前画布已在其他页面更新，请先同步");
+    const b=board,button=action(batchButtons[mode]),label=button.getAttribute("aria-label");
+    batchRunning=true;
+    action("generate").disabled=true;
+    batchCounts();
+    button.classList.add("submitting");
+    try{
+      const disk=await read();
+      if(!writing&&(disk?.revision||null)!==state.revision)return notify("画布已在别处更新，请先同步");
+      let started=false;
+      const items=b.items;
+      const batch=await submitBatch(items,mode,{
+        active:()=>b===board&&b.items===items&&panel.open&&!conflict&&!cleaner.clearing,
+        progress:(index,total)=>{button.querySelector("b").textContent=index+"/"+total},
+        enqueue:async({graph,prepared,name})=>{
+          const id=uid();
+          try{return await enqueue(graph,id,{...prepared,title:name})}
+          catch(err){
+            if(err.status&&err.status<500)throw err;
+            // A lost response is not a reason to POST a duplicate job.
+            const q=await request("/queue");
+            if([...q.queue_pending,...q.queue_running].some(row=>row[1]===id))return id;
+            if((await request("/history/"+id))[id])return id;
+            throw err;
+          }
+        },
+        register:({f,prepared,name},job)=>{
+          if(!started&&b===board)remember();
+          started=true;
+          const {width,height}=prepared,w=Math.min(416,408*width/height);
+          const o={id:uid(),kind:"job",job,...prepared,parent:f.id,batchName:name,
+            x:f.x+f.w+94,y:f.y,w,h:w*height/width};
+          while(b.items.some(a=>cardOnly(a)&&overlaps(o,a,26)))o.y+=o.h+64;
+          b.items.push(o);
+          save();
+        }
+      });
+      const {added,skipped,issues,stopped}=batch;
+      const parts=[label+" · 已入队 "+added];
+      if(skipped.done)parts.push("已有视频 "+skipped.done);
+      if(skipped.busy)parts.push("已在队列 "+skipped.busy);
+      if(issues.length)parts.push("未提交 "+issues.length);
+      if(stopped)parts.push("已停止，剩余 "+stopped);
+      const summary=parts.join(" · ");
+      const heading=document.createElement("summary"),body=document.createElement("div");
+      heading.textContent=summary;body.textContent=[b.title,...issues].join("\n");
+      batchReport.replaceChildren(heading,body);batchReport.hidden=false;
+      batchReport.open=!!issues.length;
+      notify(summary+(issues.length?"。打开队列查看原因":""),7000);
+    }finally{
+      batchRunning=false;
+      button.classList.remove("submitting");
+      action("generate").disabled=false;
+      if(board===b)sync();else batchCounts();
+      if(dirty)save();
+      poll();queueUI.refresh();
+    }
+  }
   async function generate(){
+    if(batchRunning)return;
     if(isJoin(current()))return combine(current());
     if(!imagePanel.valid())return;
     if(mode.value.endsWith("video")&&!timeValid()){
@@ -1722,7 +1855,7 @@ export async function createStudio(app,api) {
     if(action("generate").disabled)return;
     action("generate").disabled=true;
     try{
-      const job=await enqueue(graph,uid(),prepared);
+      const job=await enqueue(graph,uid(),{...prepared,title:f?.name});
       const o={id:uid(),kind:"job",job,...prepared,parent:source?.id,w:Math.min(416,408*width/height)};
       o.h=o.w*height/width;
       if(b===board){
@@ -2006,6 +2139,7 @@ export async function createStudio(app,api) {
     if(!o?.path||drag)return;
     selected=new Set([o.id]);mark();main.focus({preventScroll:true});
     $("#addMenu").hidden=true;
+    action("assetTags").hidden=!isImage(o);
     assetMenu.hidden=false;
     assetMenu.style.left=Math.max(5,Math.min(e.clientX,innerWidth-assetMenu.offsetWidth-8))+"px";
     assetMenu.style.top=Math.max(5,Math.min(e.clientY,innerHeight-assetMenu.offsetHeight-8))+"px";
@@ -2023,8 +2157,25 @@ export async function createStudio(app,api) {
     }else if(e.dataTransfer.files.length)importFiles(e.dataTransfer.files,p,slot).catch(fail);
   };
 
-  const shade=$("#shade"),dialog=$("section");
-  let previewItem=null,cleanup=null;
+  const shade=$("#shade"),dialog=$("#shade > section");
+  let previewItem=null,cleanup=null,tagDialog=null;
+  function editImageTags(item){
+    if(!isImage(item)||!shade.hidden)return;
+    const owner=board,target=resources.tagTarget(item);
+    if(!target)return;
+    dialog.replaceChildren();
+    tagDialog=installTagEditor(dialog,(id,tags)=>{
+      dismiss();
+      if(board!==owner||findItem(id)!==item)return;
+      setImageTags(id,tags);resources.refresh();
+    },dismiss);
+    cleanup=()=>{tagDialog.close();tagDialog=null};
+    const head=dialog.querySelector(".rnEditorHead");
+    head.insertAdjacentHTML("beforeend",btn("dismiss","close","关闭标签编辑"));
+    if(item.path)head.after(makeMedia(item));
+    shade.hidden=false;
+    tagDialog.open(target.row,null,target.known);
+  }
   function dismiss(){
     cleanup?.();cleanup=null;previewItem=null;
     shade.hidden=true;dialog.replaceChildren();main.focus({preventScroll:true});
@@ -2194,6 +2345,9 @@ export async function createStudio(app,api) {
         if(reel)return preview(reel);
         return;
       }
+      case "batchVideos":return generateBatch("videos");
+      case "batchImages":return generateBatch("images");
+      case "batchMissing":return generateBatch("missing");
       case "queue":return queueUI.toggle();
       case "reloadQueue":return queueUI.refresh();
       case "queueClose":return queueUI.hide();
@@ -2212,11 +2366,12 @@ export async function createStudio(app,api) {
       case "editTts":if(o?.kind==="tts")return editTts(o);break;
       case "addVoice":return sounds(null,true);
       case "organize":{
-        if(!board.items.some(cardOnly))return notify("画布上还没有素材");
+        const cards=board.items.filter(cardOnly);
+        if(!cards.length)return notify("画布上还没有素材");
         remember();
         if(dock.classList.contains("wide"))expandPrompt(false,false);
-        selected.clear();organizeCanvas(board.items.filter(cardOnly));state.links=true;
-        sync();fit();save();main.focus({preventScroll:true});return notify("已按连线整理 "+board.items.filter(cardOnly).length+" 张卡片 · Ctrl + Z 可撤销");
+        selected.clear();organizeCanvas(cards);state.links=true;
+        sync();fit();save();main.focus({preventScroll:true});return notify("已按连线整理 "+cards.length+" 张卡片 · Ctrl + Z 可撤销");
       }
       case "exampleZh":case "exampleEn":return openExample(id==="exampleEn"?"en":"zh");
       case "shared":return openTemplate();
@@ -2224,6 +2379,8 @@ export async function createStudio(app,api) {
       case "addNode":if(!$("#addMenu").hidden){$("#addMenu").hidden=true;return}return showAdd(null,chosen().filter(o=>sourceOK(o)||videoSource(o)));
       case "pick":return chooseFile(o.id);
       case "pickAsset":assetTarget=o.id;toggleLibrary(true);return notify("点选一张图片，填入当前图位");
+      case "assetTags":case "imageTags":
+        assetMenu.hidden=true;return editImageTags(o);
       case "assetPreview":case "assetRename":
         assetMenu.hidden=true;
         if(o?.path)return id==="assetRename"?renameCard(o):preview(o);
@@ -2284,10 +2441,13 @@ export async function createStudio(app,api) {
       case "send":return sendNode(o);
       case "dismiss":return dismiss();
       case "help":return popup("画布操作",
+        "<p>右侧「资源导航」按当前画布列出素材、节点和备注。按 Ctrl + F 搜索名称，点击结果定位。点右上角收起，用右侧「资源」再次展开。</p>"+
+        "<p>选中图片点「标签」，也可右键点「编辑标签」或点导航里的标签图标。可多选角色、道具、场景或输入自定义标签。可在「图片」页点标签筛选，也能搜索 #角色 陆川 或 #角色 #夜景。</p>"+
+        "<p>点节点右上角的便签图标，或选中节点按 N，在旁边查看和编辑备注。备注框、文字和连线跟随画布缩放和平移。拖动标题栏调整位置，双击标题栏重新定位。备注不会送入生成。左侧便签按钮可查看未绑定的旧记录。</p>"+
+        "<p>「一键图片生成」和「一键视频生成」会提交本画布同类节点，包括已有结果和旧版。「仅生成未出片」只提交还没有视频结果卡的镜头。三者均跳过已在队列的节点，视频合一仍需单独点击。提交失败的原因可在队列里查看。</p>"+
         "<p>图片节点点「详细参数」可调整采样、重绘、负面提示词等。图生图选择「场景四视图」后，分别调整右侧、背面、左侧的重绘强度及方向描述。左上保留参考图，其余方向由模型推断。</p>"+
         "<p>文生图和图生图的提示词框上方可以选「老版 · INT8 + FP8」或「新版 · 双 BF16」。新节点和以前没有选择的节点默认用老版。四视角也使用所选模型，每个节点单独记住选择。</p>"+
         "<p>点左侧「＋」→「前缀提示词」，在蓝色卡片里输入共用文字，也可点「放大编辑」。从右侧 + 拉线到一个或多个生成节点。多条前缀按连线顺序排在节点正文之前，可在下方用 ‹ › 调整。双击蓝线只断开这条连接，已入队任务不受影响。</p>"+
-        "<p>点节点右上角的便签图标，或选中节点按 N，在旁边查看和编辑备注。可同时展开多个，拖动标题栏调整位置，再点图标收起。备注不会送入生成。左侧便签按钮可查看未绑定的旧记录。</p>"+
         "<p>从图片右侧的 + 拖到生成节点，可共享素材。拖到空白处新建分支。双击输入线断开。选节点后，在底部调整顺序、填写提示词。参考图生视频可接 1 至 9 张图，图生视频接首帧和可选尾帧。</p>"+
         "<p>图生图里输入 @ 选底图，点击缩略图可更换。一个图生图节点只用一张底图，换图会更新该节点的所有底图引用。双击素材标题或按 F2 改名。弹窗内选中文字按 Ctrl + C，或点「复制文字」。</p>"+
         "<p>在文生图或图生图里选择「四视角设定图」，或在自动布局下写「左边面部特写，右边正面、侧面、背面全身图」。图生图请指定底图为正面头像或正面全身。特写与正面共用脸部图像，侧面和背面按描述生成。8K 采用 2 倍放大。</p>"+
@@ -2335,6 +2495,8 @@ export async function createStudio(app,api) {
     const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
     e.stopImmediatePropagation();
     if(e.isComposing||e.keyCode===229)return;
+    if(tagDialog?.key(e,root.activeElement))return;
+    if(shade.hidden&&!drag&&resources.key(e))return;
     if(memos.key(e,flush))return;
     if(mention.key(e))return;
     if(root.activeElement===prompt&&prompt.editorKey(e))return;
@@ -2388,7 +2550,7 @@ export async function createStudio(app,api) {
     if(!panel.open)return;
     e.stopImmediatePropagation();
     if(cleaner.open||queueUI.confirming||!shade.hidden||!e.clipboardData)return;
-    if(root.activeElement?.closest(".nodeMemoPanel"))return;
+    if(root.activeElement?.closest(".nodeMemoPanel,#resourceNav"))return;
     if(root.activeElement===prompt&&e.clipboardData.types.includes("text/plain")){
       e.preventDefault();prompt.pastePlain(e.clipboardData.getData("text/plain"));return;
     }

@@ -20,6 +20,12 @@ Click the board name at the top left and choose **Example · Rainy Teahouse**. R
 
 **[Follow three worked examples](docs/EXAMPLES.en.md)** to share a style, explore three more angles from one still and join two clips into an eight-second film. Each exercise includes prompts you can paste and checkpoints to verify your work.
 
+### Image tags and resource navigation
+
+Select an image and click **标签**, or right-click it and choose **编辑标签**. Combine character, prop and scene labels with custom tags. Press Ctrl+F to search by name and tags, then click a result to locate it. [Follow the three illustrated steps](docs/USER-GUIDE.en.md#tag-images-on-the-canvas).
+
+![Access image tags from the selection toolbar or the context menu](docs/image-tags-entry.jpg)
+
 ### Large boards and node notes
 
 - **高性能模式** (High performance) is on by default. The canvas loads nearby image thumbnails and video posters on demand. Double-click a card to view the original. Use the lightning bolt beside the zoom controls to switch modes.
