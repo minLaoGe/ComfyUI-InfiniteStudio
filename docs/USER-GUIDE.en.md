@@ -33,6 +33,10 @@ Click the board name at the top left to switch boards or choose **新建画布**
 
 Renaming updates bound @ mentions while preserving connections and voice assignments. It leaves the original file and submitted jobs unchanged. To copy a full prompt with line breaks and mentions, click the double-page icon. Dialogs also offer **复制文字**. If the browser blocks clipboard access, press `Ctrl+C` in the selected text field.
 
+## Find resources on the current board
+
+Use **资源导航** on the right or press **Ctrl+F** to search names, filenames and memo text. Filter by type and click a result to select and frame it on the canvas. Arrow keys move between results and Enter jumps to the selection. Duplicate placements remain separate. Press Escape to clear a search, then again to collapse the panel. Click **资源** to reopen it. On narrow screens the panel closes after a jump.
+
 ## Review node memos
 
 Click the note icon on a node or select it and press **N**. The panel, its text and the connector pan and scale with the canvas. Drag its heading to move it, double-click the heading to reposition it automatically, or press **Esc** to close it. The left toolbar's note icon lists detached memos. Memos are saved on the board and excluded from generation. A prompt note created by double-clicking empty space can still be wired into a prompt.

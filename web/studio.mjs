@@ -1,4 +1,5 @@
-import {installMemos} from "./node-memos.mjs?v=scale1";
+import {installResourceNav} from "./resource-nav.mjs?v=nav1";
+import {installMemos} from "./node-memos.mjs?v=nav1";
 import {candidates,submitBatch} from "./batch-queue.mjs?v=batchMemo2";
 import { adaptModels } from "./models.mjs";
 import {openCast,castPairs,role} from "./cast.mjs?v=studio18-cast1";
@@ -90,7 +91,7 @@ export async function createStudio(app,api) {
   const action=id=>$('[data-do="'+id+'"]');
   const css=document.createElement("link");
   css.rel="stylesheet";
-  css.href=new URL("./studio.css?v=batchMemo2",import.meta.url).href;
+  css.href=new URL("./studio.css?v=nav1",import.meta.url).href;
   const loaded=new Promise((ok,fail)=>{css.onload=ok;css.onerror=()=>fail(new Error("无法加载画布样式"))});
   root.append(css);
   const panel=document.createElement("dialog");
@@ -840,6 +841,7 @@ export async function createStudio(app,api) {
     if(one?.params?.prompt)bar.append(copyButton(()=>one.params.prompt,"复制原始提示词","复制提示词"));
   }
   function mark(){
+    resources.select(selected.size===1?selected.values().next().value:null);
     for(const el of all(".item"))el.classList.toggle("chosen",selected.has(el.dataset.id));
     context();links();drawMap();
   }
@@ -1316,7 +1318,7 @@ export async function createStudio(app,api) {
     }
     for(const el of old.values())el.remove();
     for(const id of selected)if(!element(id))selected.delete(id);
-    memos.refresh();
+    memos.refresh();resources.refresh();
     $("#blank").hidden=board.items.some(cardOnly);
     $("#title").textContent=board.title;
     action("reel").hidden=!board.items.some(isReel);
@@ -1374,9 +1376,41 @@ export async function createStudio(app,api) {
     library.offset=(library.offset||0)+100;library.more=page.more;
     library.push(...page.items);grid();
   }
+  const resources=installResourceNav({root,panel,icon,board:()=>board,owners:memos.owners,
+    thumbnail:o=>makeMedia(o),closeLibrary:()=>toggleLibrary(false),locate:locateResource});
+  function locateResource(id,owner){
+    const row=findItem(id);
+    if(!row)return resources.refresh();
+    const memo=!cardOnly(row);
+    const o=memo?findItem(owner):row;
+    queueUI.hide();mention.hide();
+    $("#settings").hidden=$("#addMenu").hidden=$("#boards").hidden=assetMenu.hidden=true;
+    if(dock.classList.contains("wide"))expandPrompt(false,false);
+    main.focus({preventScroll:true});
+    if(o){
+      selected=new Set([o.id]);mark();
+      // Frame the selection above the actual editor, including its reference strip.
+      const box=main.getBoundingClientRect(),c=center();
+      const top=92,bottom=Math.max(top+70,Math.min(box.bottom,dock.getBoundingClientRect().top)-box.top-16);
+      const z=clamp(Math.min((main.clientWidth-116)/Math.max(1,o.w),(bottom-top)/Math.max(1,o.h)),.0125,1.45);
+      Object.assign(board.view,{x:o.x+o.w/2,y:o.y+o.h/2+(c.y-(top+bottom)/2)/z,z,autoFit:false});
+      view();
+      const el=element(o.id);
+      if(el){
+        el.classList.remove("rnLocated");void el.offsetWidth;
+        el.classList.add("rnLocated");
+        el.onanimationend=()=>el.classList.remove("rnLocated");
+      }
+      save();
+    }
+    if(memo){
+      if(!o)zoom(1);
+      memos.reveal(owner,id);
+    }
+  }
   function toggleLibrary(show){
     if(!show)assetTarget=null;
-    aside.hidden=!show;panel.classList.toggle("library",show);action("assets").classList.toggle("active",show);
+    aside.hidden=!show;resources.library(show);action("assets").classList.toggle("active",show);
     view();if(show)refresh().catch(fail);
   }
   $("#search").oninput=grid;
@@ -2286,6 +2320,7 @@ export async function createStudio(app,api) {
       case "send":return sendNode(o);
       case "dismiss":return dismiss();
       case "help":return popup("画布操作",
+        "<p>右侧「资源导航」按当前画布列出素材、节点和备注。按 Ctrl + F 搜索名称，点击结果定位。点右上角收起，用右侧「资源」再次展开。</p>"+
         "<p>点节点右上角的便签图标，或选中节点按 N，在旁边查看和编辑备注。备注框、文字和连线跟随画布缩放和平移。拖动标题栏调整位置，双击标题栏重新定位。备注不会送入生成。左侧便签按钮可查看未绑定的旧记录。</p>"+
         "<p>「一键图片生成」和「一键视频生成」会提交本画布同类节点，包括已有结果和旧版。「仅生成未出片」只提交还没有视频结果卡的镜头。三者均跳过已在队列的节点，视频合一仍需单独点击。提交失败的原因可在队列里查看。</p>"+
         "<p>文生图和图生图的提示词框上方可以选「老版 · INT8 + FP8」或「新版 · 双 BF16」。新节点和以前没有选择的节点默认用老版。四视角也使用所选模型，每个节点单独记住选择。</p>"+
@@ -2337,6 +2372,7 @@ export async function createStudio(app,api) {
     const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
     e.stopImmediatePropagation();
     if(e.isComposing||e.keyCode===229)return;
+    if(shade.hidden&&!drag&&resources.key(e))return;
     if(memos.key(e,flush))return;
     if(mention.key(e))return;
     if(root.activeElement===prompt&&prompt.editorKey(e))return;
@@ -2389,7 +2425,7 @@ export async function createStudio(app,api) {
   window.addEventListener("paste",e=>{
     if(!panel.open)return;
     e.stopImmediatePropagation();
-    if(root.activeElement?.closest(".nodeMemoPanel"))return;
+    if(root.activeElement?.closest(".nodeMemoPanel,#resourceNav"))return;
     if(cleaner.open||!shade.hidden||!e.clipboardData)return;
     if(root.activeElement===prompt&&e.clipboardData.types.includes("text/plain")){
       e.preventDefault();prompt.pastePlain(e.clipboardData.getData("text/plain"));return;

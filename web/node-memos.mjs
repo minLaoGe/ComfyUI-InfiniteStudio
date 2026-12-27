@@ -292,7 +292,26 @@ export function installMemos({root,main,world,icon,action,board,remember,save,no
         x:card.x+card.w+32,y:card.y,w:280,h:166,text:n.text||"",...(n.memoSummary?{memoSummary:true}:{})});
     }
   }
-  return {refresh,schedule,reset,cloneFor,toggle,toolbar:()=>toggle(shelf),
+  function owners(){
+    const result=new Map();
+    for(const [owner,notes] of groups){
+      for(const n of notes)if(!result.has(n.id))result.set(n.id,owner);
+    }
+    return result;
+  }
+  function reveal(owner,noteId){
+    const id=owner||shelf;
+    if(!open.has(id))toggle(id);
+    const e=open.get(id);
+    if(!e)return;
+    e.offset=null;e.el.style.zIndex=++front;layout();
+    const field=[...e.list.querySelectorAll("textarea")].find(f=>f.dataset.noteId===noteId);
+    if(field){
+      e.list.scrollTop=field.parentElement.offsetTop-e.list.offsetTop;
+      field.focus({preventScroll:true});
+    }
+  }
+  return {owners,reveal,refresh,schedule,reset,cloneFor,toggle,toolbar:()=>toggle(shelf),
     toggleCurrent:o=>eligible(o)?toggle(o.id):toggle(shelf),
     key(e,flush){
       const field=root.activeElement;

@@ -680,3 +680,53 @@ section.pop:has(.cast-panel){width:min(760px,95vw)}
  .batchActions button span{display:none}
  header:has(.batchActions) .batchActions{order:-1}
 }
+
+/* Current-board navigation shares the asset library's reserved space. */
+#resourceNav,#resourceOpen{position:absolute;z-index:3;background:#1b1e21;border:1px solid #353a3e;box-shadow:0 8px 24px #0003}
+#resourceNav{display:flex;flex-direction:column;right:12px;top:70px;bottom:12px;width:min(288px,calc(100% - 24px));border-radius:14px;overflow:hidden}
+#resourceOpen{right:0;top:42%;border-radius:11px 0 0 11px;border-right:none;color:var(--accent);flex-direction:column;height:88px;padding:7px;gap:6px}
+#resourceOpen span{writing-mode:vertical-rl;letter-spacing:3px}
+#resourceOpen:hover{background:#273b38}
+.rnHead{display:flex;align-items:center;gap:8px;padding:11px 10px 8px 15px}
+.rnHead>svg{stroke:var(--accent);width:19px;height:19px}
+.rnHead output,.rnGroup small{font-size:11px;font-variant-numeric:tabular-nums;color:#a8b4b8}
+.rnHead output{background:#2a3034;border-radius:6px;padding:1px 6px;line-height:18px}
+.rnHead button{margin-left:auto;padding:0;min-width:30px;height:30px;color:#b5bdc2}
+.rnFind{display:flex;align-items:center;gap:7px;margin:0 12px;padding:0 9px;height:35px;flex-shrink:0;border:1px solid #34393e;border-radius:9px;background:#121518;color:var(--muted)}
+.rnFind:focus-within{border-color:#6dbba8}
+.rnFind>svg{width:16px;height:16px}
+.rnFind input{flex:1;border:none;padding:0;background:transparent;color:var(--ink);font-size:13px}
+.rnFind input::placeholder{color:#909b9f}
+.rnFind kbd{font-family:inherit;font-size:11px;white-space:nowrap;line-height:17px;padding:0 4px;border:1px solid #353d40;border-radius:4px}
+.rnTabs{display:flex;gap:2px;padding:9px 10px;border-bottom:1px solid #303438}
+.rnTabs button{min-width:0;flex:1;height:28px;font-size:12px;color:#a5b0b5;padding:0;border-radius:6px}
+.rnTabs [aria-pressed=true]{color:#9ff2d9;background:#25433c}
+.rnList{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#485055 transparent;padding:0 7px 8px;scroll-padding:35px 0 4px;overflow-anchor:none}
+.rnGroup,.rnEntry{display:flex;justify-content:flex-start;width:100%;text-align:left}
+.rnGroup{position:sticky;top:0;z-index:1;background:#1b1e21;color:#bbc6ca;font-size:12px;gap:5px;padding:0 6px;height:34px;font-weight:600}
+.rnGroup:hover{background:#212629}
+.rnGroup svg{width:13px;height:13px}
+.rnGroup[aria-expanded=false] svg{transform:rotate(-90deg)}
+.rnGroup small{margin-left:2px;font-weight:400}
+.rnEntry{height:54px;gap:10px;padding:6px 8px;border-radius:8px}
+.rnEntry:focus-visible,.rnGroup:focus-visible{outline-offset:-2px}
+.rnEntry[aria-current=true]{background:#203c35;box-shadow:inset 3px 0 0 var(--accent)}
+.rnEntry[aria-current=true] .rnText>span{color:#adffe6}
+.rnThumb{display:grid;place-items:center;width:46px;height:36px;flex-shrink:0;overflow:hidden;border-radius:6px;background:#273437;color:#99dcdb}
+.rnThumb img{width:100%;height:100%;min-height:0;object-fit:cover;object-position:50% 36%}
+.rnEntry[data-type=image] .rnThumb{background:#101315}
+.rnEntry[data-type=voice] .rnThumb{color:#d2b6ff;background:#342c41}
+.rnEntry[data-type=video] .rnThumb{color:#a4ccff;background:#233249}
+.rnEntry[data-type=note] .rnThumb{color:#ffd183;background:#3c3324}
+.rnText{display:grid;gap:2px;flex:1;min-width:0}
+.rnText>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rnText>span{color:#e1e7ea;font-size:13px;line-height:20px}
+.rnText small{font-size:11px;line-height:16px}
+.rnTarget{width:16px;height:16px;color:var(--accent);opacity:0}
+.rnEntry:is(:hover,:focus-visible,[aria-current=true]) .rnTarget{opacity:1}
+.rnEmpty{margin:28px 10px;text-align:center;color:var(--muted);font-size:13px}
+@media(max-width:850px){#resourceNav{z-index:6;box-shadow:0 10px 44px #0008}#resourceOpen{z-index:5}}
+@media(prefers-reduced-motion:no-preference){
+ .item.rnLocated{animation:rnLocate .8s ease-out}
+ @keyframes rnLocate{from{box-shadow:0 0 0 7px #88ebce88,0 0 36px #88ebce66}to{box-shadow:0 0 0 16px transparent}}
+}
