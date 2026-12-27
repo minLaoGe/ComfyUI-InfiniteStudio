@@ -37,6 +37,10 @@ Renaming updates bound @ mentions while preserving connections and voice assignm
 
 Use **资源导航** on the right or press **Ctrl+F** to search names, filenames and memo text. Filter by type and click a result to select and frame it on the canvas. Arrow keys move between results and Enter jumps to the selection. Duplicate placements remain separate. Press Escape to clear a search, then again to collapse the panel. Click **资源** to reopen it. On narrow screens the panel closes after a jump.
 
+Under **图片**, filter by character (角色), prop (道具), scene (场景), untagged (未标记), or a custom tag. Combine filters with a name, or enter `#角色 陆川` or `#角色 #夜景` in the search box. Each hashtag must match a complete tag.
+
+Select a canvas image and click **标签** on its toolbar, or right-click the image and choose **编辑标签**. This works with the sidebar closed. The tag icon on a sidebar image row opens the same controls. You can select multiple tags. Enter custom tags separated by spaces or commas. Press Enter to add them, then **完成** to save or Esc to cancel. **全部** and **未标记** are reserved. Tags are saved per placement and support undo and redo. Suggestions use the image name, generation settings and source nodes. Choose **清空** to keep a card untagged or **恢复自动** to use suggestions again, then confirm with **完成**.
+
 ## Review node memos
 
 Click the note icon on a node or select it and press **N**. The panel, its text and the connector pan and scale with the canvas. Drag its heading to move it, double-click the heading to reposition it automatically, or press **Esc** to close it. The left toolbar's note icon lists detached memos. Memos are saved on the board and excluded from generation. A prompt note created by double-clicking empty space can still be wired into a prompt.

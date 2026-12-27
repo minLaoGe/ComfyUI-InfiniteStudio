@@ -473,6 +473,8 @@ section:has(#soundPanel){width:min(560px,94vw)}
 #assetMenu button{justify-content:flex-start;gap:10px}
 #assetMenu [data-do=assetRename]::after{content:"F2";margin-left:auto;color:var(--muted);font-size:11px}
 #context [data-do=label]{color:#dcf4ef}
+#context [data-do=imageTags]{color:var(--accent);background:#88ebce10}
+#context [data-do=imageTags]:hover{background:#88ebce22}
 
 
 /* Keep canvas dragging separate from selecting dialog text. */
@@ -725,6 +727,48 @@ section.pop:has(.cast-panel){width:min(760px,95vw)}
 .rnTarget{width:16px;height:16px;color:var(--accent);opacity:0}
 .rnEntry:is(:hover,:focus-visible,[aria-current=true]) .rnTarget{opacity:1}
 .rnEmpty{margin:28px 10px;text-align:center;color:var(--muted);font-size:13px}
+.rnImageRow{position:relative}
+.rnImageRow .rnEntry{padding-right:38px}
+.rnTagEdit{position:absolute;right:4px;top:12px;height:30px;min-width:30px;padding:0;color:#9aa9ae}
+.rnTagEdit svg{height:16px;width:16px}
+.rnTagEdit:hover,.rnTagEdit[aria-expanded=true]{background:#2c4842;color:var(--accent)}
+.rnImageRow:has([aria-expanded=true]) .rnEntry{box-shadow:inset 0 0 0 1px #46776c}
+:is(#resourceNav,#shade .rnEditor) [data-tag]{--tag-ink:#9ff2d9;--tag-bg:#25433c}
+:is(#resourceNav,#shade .rnEditor) [data-tag="角色"]{--tag-ink:#d6befd;--tag-bg:#403455}
+:is(#resourceNav,#shade .rnEditor) [data-tag="道具"]{--tag-ink:#ffda9e;--tag-bg:#4d3c26}
+:is(#resourceNav,#shade .rnEditor) [data-tag="场景"]{--tag-ink:#a8d8ff;--tag-bg:#243f54}
+.rnText [data-tag]{margin-right:4px;border-radius:4px;padding:1px 4px;background:var(--tag-bg);color:var(--tag-ink)}
+.rnOptions,.rnTags{display:flex;flex-wrap:wrap;gap:5px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.rnTags{padding:8px 12px;max-height:78px;flex-shrink:0;border-bottom:1px solid #303438}
+.rnOptions button,.rnTags button{display:block;height:26px;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:0 8px;border-radius:7px;background:#272d31;color:#bdc6cb;outline-offset:-2px}
+.rnOptions button:hover,.rnTags button:hover{background:#363f43}
+:is(#resourceNav,#shade .rnEditor) button[data-tag][aria-pressed=true]{background:var(--tag-bg);color:var(--tag-ink);box-shadow:inset 0 0 0 1px currentColor}
+.rnEditor{margin-top:auto;flex-shrink:0;max-height:60%;overflow:auto;border-top:1px solid #414b4c;background:#202629;box-shadow:0 -5px 16px #0002;padding:12px}
+.rnEditorHead,.rnNew,.rnActions{display:flex;align-items:center;gap:6px}
+.rnEditorHead strong,.rnEditorHead small{flex-shrink:0}
+.rnEditorHead strong{font-size:13px}
+.rnEditorHead span{font-size:12px;color:#b7c5ca;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rnEditorHead small{margin-left:auto;font-size:11px}
+.rnOptions{margin:10px 0;max-height:88px}
+.rnNew input{flex:1;padding:6px 8px;font-size:12px;height:31px;border-radius:7px}
+.rnNew button,.rnActions button{height:30px;padding:0 9px;font-size:12px;background:#30383c}
+.rnActions{margin-top:10px;gap:4px}
+.rnActions button:nth-child(-n+2){padding:0 5px;background:transparent;color:#b6c4ca}
+.rnActions button:nth-child(3){margin-left:auto}
+.rnNew button:hover,.rnActions button:hover{background:#404b50;color:white}
+.rnActions button:last-child{background:var(--accent);color:#122720;font-weight:600}
+.rnActions button:last-child:hover{background:#aff5e0}
+@media(max-height:570px){.rnEditor{max-height:45%}.rnTags{max-height:44px}}
+#shade .pop:has(.rnEditor){width:min(390px,94vw);padding:0;grid-template-columns:minmax(0,1fr)}
+#shade .rnEditor{max-height:none;border:0;padding:14px 17px 17px}
+#shade .rnEditorHead strong{font-size:15px}
+#shade .rnEditorHead button{width:28px;min-width:28px;height:28px}
+#shade .rnEditor>img{display:block;width:100%;height:clamp(72px,23dvh,180px);object-fit:contain;background:#131719;border-radius:8px;margin-top:10px}
+#shade .rnOptions{gap:7px;max-height:26dvh;margin:14px 0}
+#shade .rnOptions button{height:29px;padding:0 11px;font-size:13px}
+#shade .rnNew input{font-size:13px;height:34px}
+#shade .rnActions{margin-top:15px}
+#shade .rnActions button:last-child{padding:0 17px}
 @media(max-width:850px){#resourceNav{z-index:6;box-shadow:0 10px 44px #0008}#resourceOpen{z-index:5}}
 @media(prefers-reduced-motion:no-preference){
  .item.rnLocated{animation:rnLocate .8s ease-out}

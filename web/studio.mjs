@@ -1,4 +1,5 @@
-import {installResourceNav} from "./resource-nav.mjs?v=nav1";
+import {installResourceNav} from "./resource-nav.mjs?v=tags2";
+import {installTagEditor} from "./image-tags.mjs?v=tags2";
 import {installMemos} from "./node-memos.mjs?v=nav1";
 import {candidates,submitBatch} from "./batch-queue.mjs?v=batchMemo2";
 import { adaptModels } from "./models.mjs";
@@ -17,6 +18,7 @@ import {organizeCanvas} from "./layout.mjs?v=studio5";
 import {queuePanel,sortQueue} from "./queue.mjs?v=studio8";
 
 const paths = {
+  tag:"M3 4a1 1 0 0 1 1-1h8l9 9-9 9-9-9zM9.2 8a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 1 1 2.4 0",
   bolt:"M14 2L4 14h7l-1 8 10-12h-7l1-8Z",
   logo:"M12 12C9 8 7.5 6.5 5.5 6.5a5.5 5.5 0 0 0 0 11C10 17.5 14 6.5 18.5 6.5a5.5 5.5 0 0 1 0 11c-2 0-3.5-1.5-6.5-5.5Z",
   back:"M20 12H4m7-7-7 7 7 7", folders:"M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
@@ -91,7 +93,7 @@ export async function createStudio(app,api) {
   const action=id=>$('[data-do="'+id+'"]');
   const css=document.createElement("link");
   css.rel="stylesheet";
-  css.href=new URL("./studio.css?v=nav1",import.meta.url).href;
+  css.href=new URL("./studio.css?v=tags2",import.meta.url).href;
   const loaded=new Promise((ok,fail)=>{css.onload=ok;css.onerror=()=>fail(new Error("无法加载画布样式"))});
   root.append(css);
   const panel=document.createElement("dialog");
@@ -110,7 +112,7 @@ export async function createStudio(app,api) {
   btn("shared","node","用四个图位和七条线新建画布","四图双镜头")+btn("assets","gallery","素材库","素材库")+btn("exit","node","返回工作流","返回工作流")+'</header>'+
   '<div class="pop" id="queuePanel" hidden><div class="row"><strong>生成队列</strong><span class="fill"></span>'+btn("reloadQueue","refresh","刷新队列")+btn("queueClose","close","关闭队列")+'</div><small id="queueNote"></small><div id="queueRows"></div></div>'+
   '<div id="mentionMenu" role="listbox" aria-label="人物与参考图" class="pop" hidden></div>'+
-  '<div id="assetMenu" class="pop" hidden>'+btn("assetRename","pen","重命名素材 F2","重命名")+btn("assetPreview","expand","放大预览","预览")+'</div>'+
+  '<div id="assetMenu" class="pop" hidden>'+btn("assetRename","pen","重命名素材 F2","重命名")+btn("assetTags","tag","编辑图片标签","编辑标签")+btn("assetPreview","expand","放大预览","预览")+'</div>'+
   '<div id="boards" class="pop" hidden></div>'+
   '<main tabindex="-1"><div id="world"><svg id="wires"></svg><svg id="rubberWire"></svg></div><div id="rubber" hidden></div>'+
   '<div id="blank"><div class="drop">'+icon("upload")+'</div><h2>拖入图片、视频或录音</h2><p>也可以粘贴图片，或在下方输入提示词生成</p>'+
@@ -809,7 +811,7 @@ export async function createStudio(app,api) {
     if(focusFlow())inputList(one,$("#refList"));else $("#refList").hidden=true;
     bar.hidden=!count;bar.replaceChildren();
     if(!count)return;
-    let html="";
+    let html=isImage(one)?btn("imageTags","tag","编辑图片标签","标签"):"";
     if(isJoin(one))html+=btn("label","pen","重命名视频合一","命名");
     else if(one?.kind==="flow"){
       html+=btn("label","pen","重命名生成节点","命名")+btn("branch","copy","保留所有输入，复制为另一个镜头","复制分支");
@@ -1377,7 +1379,19 @@ export async function createStudio(app,api) {
     library.push(...page.items);grid();
   }
   const resources=installResourceNav({root,panel,icon,board:()=>board,owners:memos.owners,
-    thumbnail:o=>makeMedia(o),closeLibrary:()=>toggleLibrary(false),locate:locateResource});
+    thumbnail:o=>makeMedia(o),closeLibrary:()=>toggleLibrary(false),locate:locateResource,setImageTags});
+  function setImageTags(id,tags){
+    const item=findItem(id);
+    if(!isImage(item)||cleaner.clearing)return;
+    if(conflict)return notify("当前画布已在其他页面更新，请先同步再修改标签");
+    const prev=Array.isArray(item.imageTags)?item.imageTags:null;
+    if(JSON.stringify(prev)===JSON.stringify(tags))return;
+    remember();
+    if(tags===null)delete item.imageTags;
+    else item.imageTags=tags;
+    action("undo").disabled=false;action("redo").disabled=true;
+    save();
+  }
   function locateResource(id,owner){
     const row=findItem(id);
     if(!row)return resources.refresh();
@@ -2042,6 +2056,7 @@ export async function createStudio(app,api) {
     if(!o?.path||drag)return;
     selected=new Set([o.id]);mark();main.focus({preventScroll:true});
     $("#addMenu").hidden=true;
+    action("assetTags").hidden=!isImage(o);
     assetMenu.hidden=false;
     assetMenu.style.left=Math.max(5,Math.min(e.clientX,innerWidth-assetMenu.offsetWidth-8))+"px";
     assetMenu.style.top=Math.max(5,Math.min(e.clientY,innerHeight-assetMenu.offsetHeight-8))+"px";
@@ -2059,8 +2074,25 @@ export async function createStudio(app,api) {
     }else if(e.dataTransfer.files.length)importFiles(e.dataTransfer.files,p,slot).catch(fail);
   };
 
-  const shade=$("#shade"),dialog=$("section");
-  let previewItem=null,cleanup=null;
+  const shade=$("#shade"),dialog=$("#shade > section");
+  let previewItem=null,cleanup=null,tagDialog=null;
+  function editImageTags(item){
+    if(!isImage(item)||!shade.hidden)return;
+    const owner=board,target=resources.tagTarget(item);
+    if(!target)return;
+    dialog.replaceChildren();
+    tagDialog=installTagEditor(dialog,(id,tags)=>{
+      dismiss();
+      if(board!==owner||findItem(id)!==item)return;
+      setImageTags(id,tags);resources.refresh();
+    },dismiss);
+    cleanup=()=>{tagDialog.close();tagDialog=null};
+    const head=dialog.querySelector(".rnEditorHead");
+    head.insertAdjacentHTML("beforeend",btn("dismiss","close","关闭标签编辑"));
+    if(item.path)head.after(makeMedia(item));
+    shade.hidden=false;
+    tagDialog.open(target.row,null,target.known);
+  }
   function dismiss(){
     cleanup?.();cleanup=null;previewItem=null;
     shade.hidden=true;dialog.replaceChildren();main.focus({preventScroll:true});
@@ -2259,6 +2291,8 @@ export async function createStudio(app,api) {
       case "addNode":if(!$("#addMenu").hidden){$("#addMenu").hidden=true;return}return showAdd(null,chosen().filter(o=>sourceOK(o)||videoSource(o)));
       case "pick":return chooseFile(o.id);
       case "pickAsset":assetTarget=o.id;toggleLibrary(true);return notify("点选一张图片，填入当前图位");
+      case "assetTags":case "imageTags":
+        assetMenu.hidden=true;return editImageTags(o);
       case "assetPreview":case "assetRename":
         assetMenu.hidden=true;
         if(o?.path)return id==="assetRename"?renameCard(o):preview(o);
@@ -2321,6 +2355,7 @@ export async function createStudio(app,api) {
       case "dismiss":return dismiss();
       case "help":return popup("画布操作",
         "<p>右侧「资源导航」按当前画布列出素材、节点和备注。按 Ctrl + F 搜索名称，点击结果定位。点右上角收起，用右侧「资源」再次展开。</p>"+
+        "<p>选中图片点「标签」，也可右键点「编辑标签」或点导航里的标签图标。可多选角色、道具、场景或输入自定义标签。可在「图片」页点标签筛选，也能搜索 #角色 陆川 或 #角色 #夜景。</p>"+
         "<p>点节点右上角的便签图标，或选中节点按 N，在旁边查看和编辑备注。备注框、文字和连线跟随画布缩放和平移。拖动标题栏调整位置，双击标题栏重新定位。备注不会送入生成。左侧便签按钮可查看未绑定的旧记录。</p>"+
         "<p>「一键图片生成」和「一键视频生成」会提交本画布同类节点，包括已有结果和旧版。「仅生成未出片」只提交还没有视频结果卡的镜头。三者均跳过已在队列的节点，视频合一仍需单独点击。提交失败的原因可在队列里查看。</p>"+
         "<p>文生图和图生图的提示词框上方可以选「老版 · INT8 + FP8」或「新版 · 双 BF16」。新节点和以前没有选择的节点默认用老版。四视角也使用所选模型，每个节点单独记住选择。</p>"+
@@ -2372,6 +2407,7 @@ export async function createStudio(app,api) {
     const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
     e.stopImmediatePropagation();
     if(e.isComposing||e.keyCode===229)return;
+    if(tagDialog?.key(e,root.activeElement))return;
     if(shade.hidden&&!drag&&resources.key(e))return;
     if(memos.key(e,flush))return;
     if(mention.key(e))return;
