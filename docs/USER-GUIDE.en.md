@@ -26,12 +26,16 @@ Click the board name at the top left to switch boards or choose **新建画布**
 | Select, extend, resize | `V`, drag across empty space, hold Shift to extend. Drag a card's lower-right handle to resize. |
 | Duplicate or remove a card | `Ctrl+D` or Delete. Removing a card leaves files and active jobs intact. |
 | Undo and redo | `Ctrl+Z` and `Ctrl+Y` |
-| Draw, crop or add a note | `B` for brush, `C` to capture a region as a PNG, `N` or double-click empty space for a note. |
+| Draw, crop or add a note | `B` for brush, `C` to capture a region as a PNG, double-click empty space for a prompt note. Press **N** on a selected node to edit its memo. |
 | Rename media | `F2`, **重命名**, or double-click the title. Enter saves and Esc cancels. **恢复原名** restores the original display name. |
 | Send an asset to the node editor | **发到工作流** adds a LoadImage or LoadVideo node to the current graph. |
 | Submit a job | **生成** or `Ctrl+Enter` in the main editor. This uses your local queue. |
 
 Renaming updates bound @ mentions while preserving connections and voice assignments. It leaves the original file and submitted jobs unchanged. To copy a full prompt with line breaks and mentions, click the double-page icon. Dialogs also offer **复制文字**. If the browser blocks clipboard access, press `Ctrl+C` in the selected text field.
+
+## Review node memos
+
+Click the note icon on a node or select it and press **N**. The panel, its text and the connector pan and scale with the canvas. Drag its heading to move it, double-click the heading to reposition it automatically, or press **Esc** to close it. The left toolbar's note icon lists detached memos. Memos are saved on the board and excluded from generation. A prompt note created by double-clicking empty space can still be wired into a prompt.
 
 ## Wire inputs and share prompts
 

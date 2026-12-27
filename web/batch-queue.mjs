@@ -1,4 +1,4 @@
-import {resolveInputs,pictures} from "./flow.mjs?v=studio18-cast1";
+import {resolveInputs,pictures} from "./flow.mjs?v=memo-scale";
 import {redrawPrompt} from "./mentions.mjs?v=studio7";
 import {prepareJob,taskGraph} from "./timing.mjs?v=studio16-edit1";
 

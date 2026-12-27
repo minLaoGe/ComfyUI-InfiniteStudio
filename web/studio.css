@@ -245,11 +245,8 @@ main.connecting,main.connecting .item{cursor:crosshair}
 @media(max-width:1050px) and (min-height:731px){#map{top:118px;bottom:auto;left:66px}}
 @media(max-width:1150px) and (min-width:851px){dialog.library #zoom{top:70px;bottom:auto;left:12px}dialog.library #map{top:118px;bottom:auto;left:66px}}
 
-.slot .slotPick{font-size:clamp(18px,calc(13px * var(--inv)),26px)}
-.slot .caption,.flow .caption{font-size:clamp(16px,calc(12px * var(--inv)),24px)}
-.slot small,.flow .caption small{font-size:clamp(14px,calc(10px * var(--inv)),20px)}
-.flow-run{height:44px;font-size:clamp(16px,calc(12px * var(--inv)),22px)}
-.flow-status{font-size:clamp(15px,calc(11px * var(--inv)),21px)}
+.slot small,.flow .caption small{font-size:14px}
+.flow-run{height:44px}
 @media(min-width:1051px) and (max-width:1270px){dialog.library #zoom{top:70px;bottom:auto;left:12px}dialog.library #map{top:118px;bottom:auto;left:66px}}
 
 
@@ -588,7 +585,7 @@ textarea.prefixEditor{height:min(52dvh,640px);font-size:16px;line-height:1.75;pa
 textarea.prefixEditor:focus{border-color:#88bbf6}
 
 
-.flow-quality{height:40px;border:1px solid #4b5d60;background:#263336;color:#bfe7db;font-size:clamp(14px,calc(11px * var(--inv)),18px);font-weight:550}
+.flow-quality{height:40px;border:1px solid #4b5d60;background:#263336;color:#bfe7db;font-size:14px;font-weight:550}
 .flow-quality:hover,#applyHD:hover{border-color:var(--accent);background:#31514a;color:#fff}
 #settings.videoSettings{width:408px;background:#202326;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;overscroll-behavior:contain;scrollbar-width:thin}
 #settings.videoSettings label{min-width:0;align-content:start;color:#b9c6c9}

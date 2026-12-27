@@ -8,12 +8,14 @@ const voiceModeError="录音只能连接到视频节点，请切换模式或断�
 const narratorLimitError="文生视频和图生视频仅支持一条录音，请先断开已有录音线";
 const voiceLimitError="每个镜头最多连接 3 条录音，请先断开一条录音线";
 const voiceConflict="这个角色已有录音，请先取消原有指定或选择其他角色";
-export const sourceOK=o=>["image","slot","note","prefix","voice"].includes(o?.kind);
+// Keep standalone prompt notes as cards. Attached memos are annotations.
+export const cardOnly=o=>o.kind!=="note"||(!o.parent&&!Array.isArray(o.memoFor));
+export const sourceOK=o=>["image","slot","note","prefix","voice"].includes(o?.kind)&&cardOnly(o);
 export const inputGroup=o=>isPicture(o)?"picture":o.kind;
 // Only the submitted job gets the merged text. Never append to the editor draft.
 export function composePrompt(list,local){
   const join=parts=>parts.filter(s=>s?.trim()).join("\n");
-  const textOf=kind=>list.filter(o=>o.kind===kind).map(o=>o.text);
+  const textOf=kind=>list.filter(o=>o.kind===kind&&cardOnly(o)).map(o=>o.text);
   const promptPrefix=join(textOf("prefix"));
   return {promptPrefix,prompt:join([promptPrefix,...textOf("note"),local])};
 }

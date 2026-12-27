@@ -4,7 +4,7 @@ import { api } from "../../scripts/api.js";
 let studio;
 async function openBoard() {
   try {
-    studio ??= import("./studio.mjs?v=batch2").then(m => m.createStudio(app, api));
+    studio ??= import("./studio.mjs?v=batchMemo2").then(m => m.createStudio(app, api));
     (await studio).open();
   } catch (e) {
     studio = null;
