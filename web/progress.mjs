@@ -1,6 +1,8 @@
 // ComfyUI publishes both single-node ticks and full progress_state snapshots.
 // Never tie a tick to the position in the queue or to the checkpoint directory.
 const stages={
+  TelaRefs:"Tela · 准备参考素材",TelaAdvancedOptions:"Tela · 设置采样参数",
+  TelaImageRender:"Tela · 生成图片",TelaVideoRender:"Tela · 生成视频",
   UNETLoader:"加载模型",CLIPLoader:"加载文本模型",VAELoader:"加载编解码器",
   LoadImage:"读取参考图",LoadVideo:"读取片段",LoadAudio:"读取音频",
   CLIPTextEncode:"解析提示词",MiniMaxH3ReferenceToVideo:"处理角色参考",
@@ -21,8 +23,9 @@ function steps(type,n){
 
 const sheetViews={17:"正面全身",117:"侧面",217:"背面",317:"面部细化"};
 const sceneViews={35:"右侧",45:"背面",55:"左侧"};
+const imageSampler=n=>["KSampler","TelaImageRender"].includes(n?.class_type);
 function viewSamplers(graph,meta){
-  const sampled=views=>Object.keys(views).every(id=>graph[id]?.class_type==="KSampler");
+  const sampled=views=>Object.keys(views).every(id=>imageSampler(graph[id]));
   // A scene reuses the original front tile. Only the three redraws are sampled.
   if(graph[19]?.class_type==="SaveImage"&&graph[19].inputs?.images?.[0]==="62"&&
       [60,61,62].every(id=>graph[id]?.class_type==="ImageStitch")&&sampled(sceneViews))return sceneViews;
@@ -47,7 +50,7 @@ function sheetProgress(graph,nodes,views){
     }
   }
   if(work===ids.length||(scene&&nodes[62]))return {label:name+"拼版",value:96};
-  const label=active?views[active]+" · 采样"+steps("KSampler",nodes[active]):
+  const label=active?views[active]+(graph[active]?.class_type==="TelaImageRender"?" · Tela 生图":" · 采样"+steps("KSampler",nodes[active])):
     work?name+" · 已完成 "+work+"/"+ids.length+(scene?" 个补充视角":" 个视角"):"准备"+name;
   return {label,value:Math.floor((96/ids.length)*work)};
 }
@@ -58,8 +61,8 @@ export function describeProgress(graph,meta,nodes,checkpoint=0){
   const stage=(stages[type]||"执行中")+steps(type,current);
   const parts=Number.isInteger(meta?.parts)&&meta.parts>1&&meta.parts<=10?meta.parts:1;
   const segmented=parts>1;
-  const image=graph[17]?.class_type==="KSampler";
-  const video=graph[32]?.class_type==="SamplerCustomAdvanced"||segmented;
+  const image=imageSampler(graph[17]);
+  const video=["SamplerCustomAdvanced","TelaVideoRender"].includes(graph[32]?.class_type)||segmented;
   const hasData=Object.keys(nodes).length>0;
   if(!hasData&&!checkpoint&&!(segmented&&graph[190]?.class_type==="LoadVideo"))
     return {label:segmented?"第 1/"+parts+" 段 · 等待进度数据":"等待进度数据",value:null};
@@ -78,7 +81,8 @@ export function describeProgress(graph,meta,nodes,checkpoint=0){
     return {label:"输出已保存",value:100};
   const base=i=>segmented?i*100:0;
   const sample=i=>base(i)+(image?17:32);
-  const configured=graph[image?17:28]?.inputs?.steps;
+  const configured=graph[17]?.class_type==="TelaImageRender"?6:
+    graph[image?17:28]?.inputs?.steps??Object.values(graph).find(node=>node.class_type==="TelaVideoRender")?.inputs?.steps;
   const totalSteps=Number.isInteger(configured)&&configured>0?configured:8;
   const interpolate=video&&Object.values(graph).some(n=>n?.class_type==="FrameInterpolate");
   const units=totalSteps+Number(interpolate)+1;

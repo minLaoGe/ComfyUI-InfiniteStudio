@@ -90,6 +90,12 @@ The character sheet layout combines a face close-up with front, side and back vi
 
 The voice library accepts your own recordings. The optional Qwen speech backend is distributed separately. Its controls appear when the corresponding node is available. H3 can generate its own audio without Qwen speech. Use only media, likenesses and voices you have permission to use.
 
+### Optional Tela engine
+
+Select a generation card and switch **ComfyUI 原生** to **Tela · NVFP4** above the prompt. Choose H3 Image for stills, Ref2VA for multiple reference images or FL2VA for first and last frames. Each card stores its own choice. Batches can mix engines and existing boards default to native ComfyUI.
+
+Install [Tela and its ComfyUI nodes](https://github.com/sfumato-ai/tela/tree/main/comfyui) on a compatible NVFP4 machine. Configure the [H3 checkpoints](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4), encoder and VAEs per Tela’s documentation. Start `tela serve` on the loopback address matching the nodes’ default `server_url`, for example `http://127.0.0.1:8080`. Jobs still go through the ComfyUI queue. Native presets work without Tela.
+
 ### Image model files
 
 Place the files in the indicated folders under `ComfyUI/models/`. In text-to-image or image-to-image mode, [choose a preset](docs/USER-GUIDE.en.md#make-images-and-character-sheets) from the dropdown above the prompt. The standard Qwen preset works without a prompt enhancement model.

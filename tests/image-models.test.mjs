@@ -13,7 +13,7 @@ const build = d => taskGraph(prepareJob({...draft,...d}))
 const samplers = g => Object.values(g).filter(n=>n.class_type==='KSampler').map(n=>n.inputs)
 
 test('image menu resolves one compatible preset per family and preserves old boards',()=>{
-  assert.deepEqual(imageModels.map(m=>m.id),['int8','bf16','qwen21','qwen21-bf16','anima11'])
+  assert.deepEqual(imageModels.map(m=>m.id),['int8','bf16','qwen21','qwen21-bf16','anima11','tela-image'])
   assert.deepEqual(build({}),build({imageModel:'int8'}))
   assert.deepEqual(build({imageModel:'unknown'}),build({}))
   for(const [id,steps,cfg,sampler] of [['int8',8,1,'res_multistep'],['bf16',8,1,'res_multistep'],
@@ -101,10 +101,10 @@ test('batch enqueue preserves each node’s selected model and sampler settings'
   })
   const before=structuredClone(items),sent=[]
   const result=await submitBatch(items,'images',{active:()=>true,enqueue:async({graph})=>{
-    sent.push([graph[10].inputs.unet_name,graph[17].inputs.steps])
+    sent.push([graph[10]?.inputs.unet_name??graph[17].inputs.model,graph[17].inputs.steps])
     return 'fake-'+sent.length
   },register:()=>{},progress:()=>{}})
   assert.deepEqual(result.issues,[])
-  assert.deepEqual(sent,imageModels.map((m,i)=>[m.unet,21+i]))
+  assert.deepEqual(sent,imageModels.map((m,i)=>m.engine==='tela'?[m.checkpoint,0]:[m.unet,21+i]))
   assert.deepEqual(items,before)
 })

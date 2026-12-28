@@ -1,4 +1,6 @@
 import { qwenImageGraph } from './qwen-image.mjs?v=imageModels2'
+import { telaImageGraph } from './tela-image.mjs?v=tela1'
+import { telaVideoGraph } from './tela-video.mjs?v=tela1'
 
 // API-format graphs for local image and MiniMax H3 models.
 // Only create nodes here. Submission and tracking belong to the canvas.
@@ -54,12 +56,17 @@ export const videoModels = [
     encoder: 'qwen3vl_32b_minimax_h3_bf16.safetensors' },
   { id: 'bf16', label: '原版 · 双 BF16', short: 'BF16', ref2va: true,
     unet: 'minimax_h3_ref2va_bf16.safetensors',
-    encoder: 'qwen3vl_32b_minimax_h3_bf16.safetensors' }
+    encoder: 'qwen3vl_32b_minimax_h3_bf16.safetensors' },
+  { id: 'tela-ref2va', engine: 'tela', label: 'H3 Ref2VA · 多图参考', short: 'Tela · Ref2VA',
+    checkpoint: 'minimax-h3-ref2va-nvfp4.safetensors' },
+  { id: 'tela-fl2va', engine: 'tela', label: 'H3 FL2VA · 首尾帧', short: 'Tela · FL2VA',
+    checkpoint: 'minimax-h3-fl2va-nvfp4.safetensors' }
 ]
 export const videoModelFor = id => videoModels.find(m => m.id === id) ?? videoModels[0]
 
 // Ref2VA and standalone voice clips use reference conditioning, including keyframe shots.
 export function usesH3References({ mode, voices, videoModel }) {
+  if (videoModelFor(videoModel).engine === 'tela') return mode === 'ref2video'
   if (videoModelFor(videoModel).ref2va) return true
   return mode === 'ref2video' || ((mode === 'txt2video' || mode === 'img2video') && voices?.length > 0)
 }
@@ -82,7 +89,11 @@ export const imageModels = [
   { id: 'anima11', family: 'anima', label: 'Anima Aesthetic 1.1', short: 'Anima 1.1',
     unet: 'anima-aesthetic-v1.1.safetensors', encoder: 'qwen_3_06b_base.safetensors',
     vae: 'qwen_image_vae.safetensors',
-    sampling: { imageSteps: '30', imageCfg: '4', imageSampler: 'er_sde' } }
+    sampling: { imageSteps: '30', imageCfg: '4', imageSampler: 'er_sde' } },
+  { id: 'tela-image', engine: 'tela', family: 'tela', references: 10,
+    label: 'H3 Image · NVFP4', short: 'Tela · H3 Image',
+    checkpoint: 'minimax-h3-image-nvfp4.safetensors',
+    sampling: { imageSteps: '6', imageSampler: 'euler', imageCfg: '1' } }
 ]
 // Older boards have no model key. Never accept a filename from a saved draft.
 export const imageModelFor = id => imageModels.find(m => m.id === id) ?? imageModels[0]
@@ -97,6 +108,9 @@ export const referenceLimit = ({imageModel, sheetMode}) =>
   sheetMode === 'scene' ? 1 : imageModelFor(imageModel).references ?? 1
 
 export function imageTuning(options = {}) {
+  if (imageModelFor(options.imageModel).engine === 'tela') {
+    return { steps: 6, cfg: 1, sampler_name: 'euler', scheduler: 'simple', negative: '' }
+  }
   const defaults = imageDefaultsFor(options.imageModel)
   const value = key => options[key] ?? defaults[key]
   const numeric = (key, label, min, max, integer = false) => {
@@ -125,6 +139,7 @@ export function imageTuning(options = {}) {
 function imageGraph(options) {
   const { mode, prompt, seed, width, height, images, denoise, imageModel, tuning } = options
   const model = imageModelFor(imageModel)
+  if (model.engine === 'tela') return telaImageGraph({ ...options, model })
   if (model.family === 'qwen') return qwenImageGraph({ ...options, model })
   const { unet, encoder, vae } = model
   const anima = model.family === 'anima'
@@ -234,7 +249,7 @@ function videoTiming({ width, height, seconds, fps, frames }) {
   return { length, fps, frames }
 }
 
-function retime(graph, images, { length, fps, frames }, nativeClock) {
+function retime(graph, images, { length, fps, frames }, nativeClock, audio) {
   // RIFE interpolates intervals, retaining both endpoints. Use the smallest
   // multiplier that provides enough samples, then select exact frame indices.
   // Keep the 24 Hz source clock when trimming H3's extra grid frames.
@@ -260,7 +275,6 @@ function retime(graph, images, { length, fps, frames }, nativeClock) {
   // H3 audio uses 40 latents/s. Rounding down can leave the track shorter
   // than the requested clip by a fraction of one latent. Pad before trimming.
   const duration = frames / fps
-  let audio = output(34)
   if (Math.round(length * 40 / 24) < duration * 40) {
     graph[40] = node('EmptyAudio', { duration: 1 / 40, sample_rate: 32000, channels: 2 })
     graph[41] = node('AudioConcat', { audio1: audio, audio2: output(40), direction: 'after' })
@@ -282,7 +296,7 @@ export const originalSteps = value => [10, 14, 20].includes(Number(value)) ? Num
 
 // One set of effective values for the card, editor and submitted H3 graph.
 export function videoTuning(d, segmented = false) {
-  const original = !!videoModelFor(d.videoModel).ref2va
+  const { ref2va: original = false, engine } = videoModelFor(d.videoModel)
   const max = original || d.quality !== 'fast'
   const steps = original ? originalSteps(d.bf16Steps) : Number(d.tuneSteps || (max ? 8 : 4))
   const dense = original || (d.tuneAttention ? d.tuneAttention === 'dense' : max)
@@ -291,14 +305,27 @@ export function videoTuning(d, segmented = false) {
   // InfiniteStudioSegment supports only automatic encoding and CRF 10.
   const encoding = d.tuneCrf === '' || d.tuneCrf == null ? (max ? 10 : 'auto') : d.tuneCrf
   const crf = encoding === 'auto' ? null : segmented ? 10 : Number(encoding)
+  if (engine === 'tela') {
+    // Do not reuse 4/6/8-step native turbo settings with a base NVFP4 checkpoint.
+    const steps = [25, 28, 32].includes(+d.tuneSteps) ? +d.tuneSteps : 28
+    return { steps, dense: d.tuneAttention === 'dense', protection: 'Off', amount, crf }
+  }
   return { steps, dense, protection, amount, crf }
 }
 
 function videoGraph({ mode, prompt, sound, seed, width, height, seconds, fps, frames, guide,
-  images, names, voices, videoModel, detail, frameTiming, tuning }) {
+  images, names, voices, videoModel, videoTrack, detail, frameTiming, tuning }) {
   const { unet, encoder, id, ref2va: original = false } = videoModelFor(videoModel)
   const { steps, dense, protection, amount, crf } = tuning
   const timing = videoTiming({ width, height, seconds, fps, frames })
+  const selected = videoModelFor(videoModel)
+  if (selected.engine === 'tela') {
+    return telaVideoGraph({
+      mode, prompt: h3Description(mode, prompt, sound, names, voices), seed, width, height,
+      images, voices, guide: guide ? inputPath(guide) : null, model: selected, detail,
+      videoTrack, frameTiming, tuning, timing
+    }, finishVideoGraph)
+  }
   const w = Math.ceil(width / 32) * 32
   const h = Math.ceil(height / 32) * 32
   const reference = usesH3References({ mode, voices, videoModel: id })
@@ -379,7 +406,12 @@ function videoGraph({ mode, prompt, sound, seed, width, height, seconds, fps, fr
     if (images.length === 2) addGuide(46, output(6), -1)
   }
 
-  let pixels = output(33)
+  return finishVideoGraph(graph, output(33), output(34), {
+    width, height, w, h, amount, detail, frameTiming, mode, images, timing, crf
+  })
+}
+
+function finishVideoGraph(graph, pixels, audio, { width, height, w, h, amount, detail, frameTiming, mode, images, timing, crf }) {
   if (width !== w || height !== h) {
     graph[35] = node('ImageCrop', { image: pixels, width, height, x: (w - width) / 2, y: (h - height) / 2 })
     pixels = output(35)
@@ -392,7 +424,7 @@ function videoGraph({ mode, prompt, sound, seed, width, height, seconds, fps, fr
     })
     pixels = output(47)
   }
-  retime(graph, pixels, timing, frameTiming === 'native' && !(mode === 'img2video' && images.length === 2))
+  retime(graph, pixels, timing, frameTiming === 'native' && !(mode === 'img2video' && images.length === 2), audio)
   graph[8] = saveVideo(42, mode)
   if (crf !== null) Object.assign(graph[8].inputs, {'format.codec.encoding': 're-encode', 'format.codec.encoding.crf': crf})
   graph[9] = node('SaveImage', { images: output(36), filename_prefix: 'InfiniteStudio/Frames/' + mode + '_last' })
@@ -432,7 +464,7 @@ export function buildPrompt({
   mode, prompt, sound = '', seed = Math.floor(Math.random() * 2 ** 32),
   imageSteps, imageCfg, imageShift, imageSampler, imageScheduler, negative,
   width = 832, height = 480, seconds = 5, fps, frames, guide, imageModel, sheetMode, videoModel, bf16Steps, detail, frameTiming, image, images = [], imageNames = [], voices = [], denoise = 0.65, quality = 'max', h3Prompt,
-  tuneSteps, tuneAttention, tuneReference, tuneSharpen, tuneCrf
+  tuneSteps, tuneAttention, tuneReference, tuneSharpen, tuneCrf, videoTrack
 }) {
   if (!['txt2img', 'img2img', 'txt2video', 'img2video', 'ref2video'].includes(mode)) {
     throw new Error('未知的生成模式')
@@ -458,7 +490,7 @@ export function buildPrompt({
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error('种子应为非负安全整数')
   const params = { mode, prompt: prompt.trim(), seed, width, height }
   return mode.endsWith('video')
-    ? videoGraph({ ...params, prompt: h3Prompt?.trim() || params.prompt, videoModel, detail, frameTiming,
+    ? videoGraph({ ...params, prompt: h3Prompt?.trim() || params.prompt, videoModel, videoTrack, detail, frameTiming,
       tuning: videoTuning({ quality, videoModel, bf16Steps, detail, tuneSteps, tuneAttention, tuneReference, tuneSharpen, tuneCrf }),
       images: sources, names, voices: speakers, sound: String(sound ?? '').trim(), seconds: Number(seconds), fps, frames, guide })
     : imageGraph({ ...params, imageModel, images: sources, denoise: Number(denoise),

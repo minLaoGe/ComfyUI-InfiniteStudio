@@ -16,11 +16,16 @@ for (const {id,family} of imageModels) {
   add('sheet-'+id,'img2img',{imageModel:id,images:['sample.png'],sheetMode:'on'})
   const scene = {imageModel:id, images:['sample.png'], sheetMode:'scene'}
   add('scene-'+id,'img2img',scene)
-  if (family !== 'qwen') add('scene-crop-'+id,'img2img',{...scene, viewCrop:'sides', viewBlur:'2'})
+  if (!['qwen','tela'].includes(family)) add('scene-crop-'+id,'img2img',{...scene, viewCrop:'sides', viewBlur:'2'})
+  if (family === 'tela') add('refs-'+id,'img2img',{imageModel:id,images:['actor.png','place.png']})
 }
 for (const {id} of videoModels) {
   add('video-'+id,'txt2video',{videoModel:id})
   add('frames-'+id,'img2video',{videoModel:id,images:['first.png','last.png']})
+  if (id === 'tela-fl2va') {
+    add('long-'+id,'img2video',{videoModel:id,images:['first.png','last.png'],seconds:'18',fps:'60'})
+    continue
+  }
   add('ref60-'+id,'ref2video',{videoModel:id,images:['actor.png','place.png'],fps:'60'})
   add('long-'+id,'ref2video',{videoModel:id,images:['actor.png'],seconds:'18',fps:'60'})
 }

@@ -1,6 +1,6 @@
 import {castPairs} from "./cast.mjs?v=studio18-cast1";
-import {bindPrompt,pictureName} from "./mentions.mjs?v=refErrors1";
-import {referenceLimit} from "./recipes.mjs?v=imageModels2";
+import {bindPrompt,pictureName} from "./mentions.mjs?v=tela1";
+import {referenceLimit} from "./recipes.mjs?v=tela1";
 // Connections are ordered inputs. Keep historical result.parent relationships separate.
 export const limits={txt2img:0,img2img:1,txt2video:0,img2video:2,ref2video:9};
 const isPicture=o=>o.kind==="image"||o.kind==="slot";
@@ -80,7 +80,7 @@ export function canConnect(node,from,items,actorId){
   const count=pictures(node,items).length;
   if(node.draft.mode.endsWith("img")){
     const max=referenceLimit(node.draft);
-    if(count>=max)return max===1?"当前图生图只接收一张图，请先移除原图":"Qwen 最多支持 "+max+" 张参考图";
+    if(count>=max)return max===1?"当前图生图只接收一张图，请先移除原图":"当前模型最多支持 "+max+" 张参考图";
   }else if(count>=9)return "H3 最多支持 9 张参考图";
   return "";
 }
@@ -97,6 +97,7 @@ export function connect(node,from,items,actorId){
   if(node.draft.mode==="txt2img")node.draft.mode="img2img";
   if(["txt2video","img2video"].includes(node.draft.mode))node.voiceTargets={};
   if(node.draft.mode==="txt2video"||(node.draft.mode==="img2video"&&pictures(node,items).length>2))node.draft.mode="ref2video";
+  if(node.draft.mode==="ref2video"&&node.draft.videoModel==="tela-fl2va")node.draft.videoModel="tela-ref2va";
 }
 export function newFlow(mode,label=""){
   return {id:crypto.randomUUID(),kind:"flow",name:label,inputs:[],voiceTargets:{},w:424,h:238,x:0,y:0,
@@ -118,6 +119,7 @@ export function sharedExample(initial=[]){
   });
   return [...sources,...nodes];
 }
+const voicePath=o=>o.path+(o.type==="output"?" [output]":"");
 export function resolveInputs(node,items){
   const params={...node.draft};
   delete params.voices;
@@ -133,7 +135,7 @@ export function resolveInputs(node,items){
   if(audio.length&&["txt2video","img2video"].includes(params.mode)){
     if(audio.length>1)throw new Error(narratorLimitError);
     if(!audio[0].path)throw new Error("找不到录音文件，请重新导入录音");
-    params.voices=[{index:0,name:"说话人",path:audio[0].path}];
+    params.voices=[{index:0,name:"说话人",path:voicePath(audio[0])}];
   }else if(audio.length&&params.mode!=="ref2video")throw new Error(voiceModeError);
   if(audio.length>3)throw new Error(voiceLimitError);
   if(refs.length>limit)throw new Error(limit?"当前模式最多支持 "+limit+" 张图片，请移除多余连线":"文生模式不接收图片，请选择图生模式或移除图片连线");
@@ -154,12 +156,12 @@ export function resolveInputs(node,items){
       if(i<0)continue;
       if(!voice.path)throw new Error("找不到录音文件，请重新导入录音");
       if(params.voices.some(v=>v.index===i+1))throw new Error(voiceConflict);
-      params.voices.push({index:i+1,name:pictureName(refs[i]),path:voice.path});
+      params.voices.push({index:i+1,name:pictureName(refs[i]),path:voicePath(voice)});
       bound.used.add(actorId);
     }
     for(const {actor,clip} of castPairs(node,items)){
       if(!clip.path)throw Error("缺少角色样音 · "+clip.castRole);
-      params.voices.push({index:refs.indexOf(actor)+1,name:pictureName(actor),path:clip.path});
+      params.voices.push({index:refs.indexOf(actor)+1,name:pictureName(actor),path:voicePath(clip)});
       bound.used.add(actor.id);
     }
     if(params.voices.length>3)throw Error((node.name||"当前镜头")+" 超过 3 个参考音色，请在下方关闭不说话角色的全局音色");

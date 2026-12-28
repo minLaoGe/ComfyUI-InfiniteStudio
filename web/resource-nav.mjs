@@ -1,4 +1,5 @@
 import {categories,untagged,tagKey,parseTags,suggestTags,tagButton,installTagEditor} from "./image-tags.mjs?v=tags2";
+import {imageModelFor,videoModelFor} from "./recipes.mjs?v=tela1";
 
 const tabs={all:"全部",image:"图片",video:"视频",voice:"声音",node:"节点",note:"备注"};
 const modes={txt2img:"文生图",img2img:"图生图",txt2video:"文生视频",img2video:"图生视频",ref2video:"参考图生视频"};
@@ -28,8 +29,10 @@ export function buildResources(items,owners=new Map()){
     const file=filename(o),label=display(o);
     const title=label||compact(o.text||o.tts?.input||o.draft?.prompt)||parent||modes[mode]||group;
     const size=o.width&&o.height?o.width+" × "+o.height:"";
-    const duration=o.duration||o.seconds||o.draft?.seconds;
-    const info=[o.error||modes[mode],size||o.draft?.size,duration?duration+" 秒":"",
+    const config=o.draft||o.params;
+    const model=mode?.endsWith("video")?videoModelFor(config.videoModel):mode?.endsWith("img")?imageModelFor(config.imageModel):null;
+    const duration=o.duration||o.seconds||(kind==="videoFlow"&&o.draft?.seconds);
+    const info=[o.error||modes[mode],model?.engine==="tela"?model.short:"",size||o.draft?.size,duration?duration+" 秒":"",
       file!==title?file:"",parent!==title?parent:""].filter(Boolean).join(" · ")||group;
     const key=kind+"\n"+normal(title);
     totals.set(key,(totals.get(key)||0)+1);
@@ -37,7 +40,7 @@ export function buildResources(items,owners=new Map()){
     const manual=kind==="image"&&Array.isArray(o.imageTags);
     const tags=manual?parseTags(o.imageTags.filter(t=>typeof t==="string").join(" ")):suggested;
     return {id:o.id,owner,type,kind,group,symbol,title,info,key,item:o,tags,suggested,manual,
-      search:normal([title,file,o.castRole,group,modes[mode],o.text,parent].join("\n"))};
+      search:normal([title,file,o.castRole,group,modes[mode],o.text,parent,model?.short,model?.label,model?.checkpoint].join("\n"))};
   });
   rows.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)||
     Number(!a.item.name)-Number(!b.item.name)||names.compare(a.title,b.title)||

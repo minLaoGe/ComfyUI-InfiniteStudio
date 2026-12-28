@@ -1,4 +1,4 @@
-import {imageDefaults, imageDefaultsFor, imageModelFor} from './recipes.mjs?v=imageModels2'
+import {imageDefaults, imageDefaultsFor, imageModelFor} from './recipes.mjs?v=tela1'
 
 const directions = [['Right','右侧','90°'],['Back','背面','180°'],['Left','左侧','270°']]
 const viewDefaults = {
@@ -102,7 +102,10 @@ export function setupImagePanel({$, api, saveDraft, remember, editing}) {
   function fill(d) {
     family=imageModelFor(d.imageModel).family
     const preset=defaults()
-    for (const id of imageFields) assign(id,d[id]??preset[id])
+    for (const id of imageFields) {
+      const fixed=family==='tela' && id in imageDefaults && id!=='negative'
+      assign(id,fixed?preset[id]:d[id]??preset[id])
+    }
     el('redrawPct').value=el('strength').value
     el('directionDetails').open=false
   }
@@ -117,7 +120,7 @@ export function setupImagePanel({$, api, saveDraft, remember, editing}) {
     const image=mode.value.endsWith('img'), redraw=mode.value==='img2img'
     const scene=redraw&&layout.value==='scene'
     const model=imageModelFor(el('imageModel').value)
-    const qwen=model.family==='qwen'
+    const tela=model.family==='tela', referenceModel=tela || model.family==='qwen'
     box.classList.toggle('imageSettings',image)
     panel.hidden=!image
     if (image && seed.parentNode!==el('imgSeed')) el('imgSeed').append(seed)
@@ -129,26 +132,34 @@ export function setupImagePanel({$, api, saveDraft, remember, editing}) {
       opt.title=referenceCount>1?'场景四视图只接收一张母图':''
     }
     if(!image) return
+    for(const id of ['imageSteps','imageCfg','imageSampler','imageScheduler','negative']) el(id).closest('label').hidden=tela
     el('imageShift').closest('label').hidden=model.family!=='zimage'
-    el('viewRedraw').hidden=qwen
-    el('resetImage').title=qwen?'恢复当前模型的采样默认值，保留提示词、模型、尺寸和种子':scene?'右、后、左恢复为 65%、75%、65%，方向权重 65%，完整参考图，无模糊。恢复采样默认值，保留提示词、模型和种子。':'恢复采样和重绘默认值，保留提示词、模型、尺寸和种子'
+    el('viewRedraw').hidden=referenceModel
+    el('resetImage').hidden=tela&&!scene
+    el('resetImage').title=tela?'恢复方向种子递增，保留提示词和种子':referenceModel?'恢复当前模型的采样默认值，保留提示词、模型、尺寸和种子':scene?'右、后、左恢复为 65%、75%、65%，方向权重 65%，完整参考图，无模糊。恢复采样默认值，保留提示词、模型和种子。':'恢复采样和重绘默认值，保留提示词、模型、尺寸和种子'
     items.value=layout.value
     el('imgHeading').textContent=name || (redraw?'图生图参数':'文生图参数')
     el('imgHeading').title=el('imgHeading').textContent
-    el('redrawBox').hidden=!redraw||scene||qwen
+    el('redrawBox').hidden=!redraw||scene||referenceModel
     el('imgLayoutHint').textContent=scene?'1536 × 864 · 左上为正面，右上为右侧，右下为背面，左下为左侧。':
-      characterSheet?'角色设定图 · 特写、正面、侧面、背面':redraw&&qwen?'使用 1 至 10 张参考图，通过提示词描述需要保留和修改的内容。':redraw?'重绘强度越小，画面越接近输入图。':'输出一张图片。连接底图后可选场景四视图。'
+      characterSheet?'角色设定图 · 特写、正面、侧面、背面':redraw&&referenceModel?'使用 1 至 '+model.references+' 张参考图，通过提示词描述需要保留和修改的内容。':redraw?'重绘强度越小，画面越接近输入图。':'输出一张图片。连接底图后可选场景四视图。'
     el('viewSettings').hidden=!scene
     el('weightSlider').value=el('viewPromptWeight').value
     const percent=Number(el('viewPromptWeight').value)
     el('imgRatio').textContent=el('viewPromptWeight').validity.valid?
       '方向描述 '+percent+'%　／　主提示词 '+(100-percent)+'%':'请输入 0 到 100 的整数'
     el('cropHint').textContent=({off:'三路使用完整参考图。',sides:'左右取半宽，保持比例。',legacy:'复现旧版的全高侧裁和拉伸。'})[el('viewCrop').value]
-    el('samplingHint').textContent=scene?'三个方向共用':characterSheet?'四次采样共用':model.label
+    el('samplingHint').textContent=tela?'H3 Image · PDD 6 步 · Euler · CFG 1':scene?'三个方向共用':characterSheet?'四次采样共用':model.label
+    el('negativeHint').hidden=tela
     el('negativeHint').textContent=Number(el('imageCfg').value)===1?'CFG 为 1 时，常规采样不使用负面引导。设置大于 1 的 CFG 可启用负面引导。':'提高 CFG 可能增加耗时，建议先小幅调整。'
   }
   el('resetImage').onclick=()=>{
     if (editing()) remember()
+    if(family==='tela'){
+      assign('viewSeedMode',viewDefaults.viewSeedMode)
+      saveDraft()
+      return
+    }
     for(const [id,value] of Object.entries(defaults())) if (id!=='negative' && !directions.some(([key])=>id==='view'+key))assign(id,value)
     el('redrawPct').value=el('strength').value='65'
     saveDraft()

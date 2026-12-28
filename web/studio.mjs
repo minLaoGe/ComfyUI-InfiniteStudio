@@ -2,25 +2,27 @@ import {upgradeNotes} from "./note-upgrade.mjs?v=memo2";
 import {installMemos,cardOnly} from "./node-memos.mjs?v=memoCopy1";
 import {setupMode,drawSource} from "./fast-mode.mjs";
 import {createHistory} from "./fast-history.mjs";
-import {installResourceNav} from "./resource-nav.mjs?v=tags2";
+import {installResourceNav} from "./resource-nav.mjs?v=tela1";
+import {enginePicker,defaultTelaVideo} from "./engine-picker.mjs?v=tela1";
+import {telaPreflight,telaErrorMessage} from "./tela-common.mjs?v=tela2";
 import {installTagEditor} from "./image-tags.mjs?v=tags2";
-import {candidates,submitBatch} from "./batch-queue.mjs?v=refErrors1";
+import {candidates,submitBatch} from "./batch-queue.mjs?v=tela1";
 import { adaptModels } from "./models.mjs";
 import {teahouseExample} from "./examples.mjs?v=0.2.0";
-import {imageMarkup,setupImagePanel} from "./image-settings.mjs?v=imageModels2";
+import {imageMarkup,setupImagePanel} from "./image-settings.mjs?v=tela1";
 import {openCast,castPairs,role} from "./cast.mjs?v=studio18-cast1";
 import {boardCleaner} from "./clear-board.mjs?v=2";
 import {isJoin,sequence,videoSource,newJoin,selectedClips,joinError,joinJob,renderJoin} from "./join.mjs?v=studio16-edit1";
 import {renderSpeech,editSpeech} from "./speech-ui.mjs?v=1";
-import {rates,maxSeconds,durationLabel,timing,jobTitle,prepareJob,taskGraph,isSceneViews} from "./timing.mjs?v=imageModels2";
-import {imageModels,imageModelFor,imageDefaultsFor,referenceLimit,videoModels,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=imageModels2";
-import {sheetLayout} from "./sheet.mjs?v=imageModels2";
-import { limits,sourceOK,refName,inputs,pictures,inputGroup,composePrompt,canConnect,connect,newFlow,sharedExample,resolveInputs,arrangeGraph,voiceFor,pruneVoices,setVoiceTarget } from "./flow.mjs?v=refErrors1";
-import {aliasFor,pictureName,oldTags,conflictFor,installMentions,mentionRanges,referenceIssues,redrawMention,redrawPrompt} from "./mentions.mjs?v=refErrors1";
-import {paintText,installEditor} from "./inline.mjs?v=refErrors1";
+import {rates,maxSeconds,durationLabel,timing,jobTitle,prepareJob,taskGraph,isSceneViews} from "./timing.mjs?v=tela1";
+import {imageModels,imageModelFor,imageDefaultsFor,referenceLimit,videoModels,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=tela1";
+import {sheetLayout} from "./sheet.mjs?v=tela1";
+import { limits,sourceOK,refName,inputs,pictures,inputGroup,composePrompt,canConnect,connect,newFlow,sharedExample,resolveInputs,arrangeGraph,voiceFor,pruneVoices,setVoiceTarget } from "./flow.mjs?v=tela1";
+import {aliasFor,pictureName,oldTags,conflictFor,installMentions,mentionRanges,referenceIssues,redrawMention,redrawPrompt} from "./mentions.mjs?v=tela1";
+import {paintText,installEditor} from "./inline.mjs?v=tela1";
 import {openSound,prepareSound} from "./sound.mjs?v=studio18-cast1";
 import {organizeCanvas} from "./layout.mjs?v=studio5";
-import {queuePanel,sortQueue} from "./queue.mjs?v=fast1";
+import {queuePanel,sortQueue} from "./queue.mjs?v=tela1";
 
 const paths = {
   tag:"M3 4a1 1 0 0 1 1-1h8l9 9-9 9-9-9zM9.2 8a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 1 1 2.4 0",
@@ -98,7 +100,7 @@ export async function createStudio(app,api) {
   const action=id=>$('[data-do="'+id+'"]');
   const css=document.createElement("link");
   css.rel="stylesheet";
-  css.href=new URL("./studio.css?v=refErrors1",import.meta.url).href;
+  css.href=new URL("./studio.css?v=tela1",import.meta.url).href;
   const loaded=new Promise((ok,fail)=>{css.onload=ok;css.onerror=()=>fail(new Error("无法加载画布样式"))});
   root.append(css);
   const panel=document.createElement("dialog");
@@ -133,6 +135,7 @@ export async function createStudio(app,api) {
   '<canvas id="map" class="float" width="400" height="250" aria-label="迷你地图，点击定位" hidden></canvas>'+
   '<div id="dock"><div id="context" class="float" hidden></div>'+
   '<div id="composer" class="float"><div id="resizePrompt" title="上下拖动，调整提示词框高度"></div><div id="refList" hidden></div><div class="composeTop"><span id="model">生图模型</span>'+
+  '<select id="engine" aria-label="推理引擎" title="推理引擎"><option value="native">ComfyUI 原生</option><option value="tela">Tela · NVFP4</option></select>'+
   '<select id="imageModel" aria-label="选择生图模型">'+
   imageModels.map(m=>'<option value="'+m.id+'">'+m.label+'</option>').join("")+'</select>'+
   '<select id="videoModel" aria-label="选择 MiniMax H3 视频模型" hidden>'+
@@ -141,7 +144,7 @@ export async function createStudio(app,api) {
   '<div id="prompt" role="textbox" contenteditable="true" tabindex="0" spellcheck="false" aria-multiline="true" aria-label="提示词" aria-autocomplete="list" aria-controls="mentionMenu"></div>'+
   '<small id="refHint" role="status" aria-live="polite" hidden></small>'+
   '<div class="row"><select id="mode" aria-label="生成方式">'+Object.entries(modes).filter(([k])=>k!=="join").map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("")+'</select>'+
-  '<select id="size" aria-label="画面尺寸">'+["832×480","480×832","768×768","1152×640","640×1152","1280×720","720×1280","1344×768","768×1344","1024×1024"].map(x=>'<option>'+x+'</option>').join("")+'</select>'+
+  '<select id="size" aria-label="画面尺寸">'+["832×480","480×832","768×768","1024×576","576×1024","1152×640","640×1152","1280×720","720×1280","1344×768","768×1344","1024×1024","2048×1152","1152×2048"].map(x=>'<option>'+x+'</option>').join("")+'</select>'+
   '<select id="sheetMode" aria-label="画面布局" title="自动识别特写与正侧背三视图，也可手动指定"><option value="auto">自动布局</option><option value="on">角色四视角</option><option value="scene">场景四视图</option><option value="off">普通单图</option></select>'+
   '<select id="sheetSize" aria-label="设定图尺寸" title="提示词写了 8K 时，自动尺寸会放大两倍" hidden><option value="auto">自动尺寸</option><option value="native">3840×1600</option><option value="8k">8K 放大</option></select>'+
   '<select id="sheetSource" aria-label="底图构图" title="请选择底图里的人物构图，推荐单人居中、面向镜头" hidden><option value="face">底图为正面头像</option><option value="body">底图为正面全身</option></select>'+
@@ -153,7 +156,7 @@ export async function createStudio(app,api) {
   '<div id="tuningHead" class="row" hidden><strong>视频画质</strong><span class="fill"></span><button type="button" id="applyHD" title="恢复高画质、清晰锐化和 CRF 10，保留时长、帧率与音轨">套用高清</button><button id="closeTuning" type="button" title="收起画质设置" aria-label="收起画质设置">'+icon("close")+'</button></div>'+
   '<label id="qualityBox">基础预设<select id="quality"><option value="max">最高画质 · 8 步全稠密</option><option value="fast">快速 · 4 步稀疏</option></select></label>'+
   '<label id="bf16Box" hidden>BF16 采样<select id="bf16Steps"><option value="10">预览 · 10 步</option><option value="14" selected>均衡 · 14 步</option><option value="20">完整 · 20 步</option></select></label>'+
-  '<label id="stepsBox" hidden>采样步数<select id="tuneSteps"><option value="">跟随预设</option><option value="4">4 步</option><option value="6">6 步</option><option value="8">8 步</option></select></label>'+
+  '<label id="stepsBox" hidden>采样步数<select id="tuneSteps"><option value="">跟随预设</option>'+[4,6,8,25,28,32].map(n=>'<option value="'+n+'">'+n+' 步</option>').join("")+'</select></label>'+
   '<label id="attentionBox" hidden>注意力<select id="tuneAttention"><option value="">跟随预设</option><option value="dense">全稠密</option><option value="sparse">稀疏 SLA</option></select></label>'+
   '<label id="protectBox" hidden>参考图保护<select id="tuneReference"><option value="">跟随预设</option><option value="Off">关闭</option><option value="Light">轻度</option><option value="Heavy Enforcement">强化</option></select><small id="denseHint" hidden>全稠密已保留全部参考信息</small></label>'+
   '<label id="crfBox" hidden title="数值越低，压缩越少，文件越大">H.264 编码<select id="tuneCrf"><option value="">跟随预设</option><option value="auto">自动编码</option>'+
@@ -540,7 +543,7 @@ export async function createStudio(app,api) {
     $("#sheetMode").hidden=mode.value.endsWith("video");
     const scene=img&&$("#sheetMode").value==="scene";
     $("#size").hidden=!!layout||scene;
-    const qwen=chosenImageModel().family==="qwen";
+    const qwen=["qwen","tela"].includes(chosenImageModel().family);
     $("#mix").hidden=!img||scene||qwen;
     imagePanel.update(focusFlow()?.name,!!layout,editorRefs().length);
     $("#sheetSize").hidden=!layout;
@@ -553,27 +556,32 @@ export async function createStudio(app,api) {
   const tuningValues=()=>Object.fromEntries(["videoModel","bf16Steps","quality","detail",...tuningFields].map(k=>[k,$("#"+k).value]));
   function videoLabel(d=tuningValues()){
     const t=videoTuning(d);
+    if(videoModelFor(d.videoModel).engine==="tela")return t.steps+" 步"+(t.dense?"全稠密":" Spark");
     return t.steps+" 步"+(videoModelFor(d.videoModel).ref2va?" BF16":t.dense?"全稠密":"稀疏");
   }
   function tuningInfo(d,segmented){
     const t=videoTuning(d,segmented);
+    const model=videoModelFor(d.videoModel);
+    if(model.engine==="tela")return model.short+" · "+videoLabel(d)+" · Euler · CFG 4.5"+(t.amount?" · 锐化 "+t.amount.toFixed(2):" · 不锐化")+(t.crf==null?" · 自动编码":" · CRF "+t.crf);
     const ref=d.mode==="ref2video"&&!t.dense?" · 参考保护 "+({Off:"关闭",Light:"轻度","Heavy Enforcement":"强化"}[t.protection]):"";
     return videoLabel(d)+ref+(t.amount?" · 锐化 "+t.amount.toFixed(2):" · 不锐化")+(t.crf==null?" · 自动编码":" · CRF "+t.crf);
   }
   function updateTuning(video,original){
     const box=$("#settings");
+    const tela=videoModelFor($("#videoModel").value).engine==="tela";
     box.classList.toggle("videoSettings",video);
     $("#tuningHead").hidden=$("#crfBox").hidden=!video;
     $("#stepsBox").hidden=$("#attentionBox").hidden=!video||original;
-    $("#protectBox").hidden=!video||original||mode.value!=="ref2video";
+    $("#protectBox").hidden=!video||original||tela||mode.value!=="ref2video";
     $("#sharpenBox").hidden=!video||$("#detail").value==="off";
     if(!video)return;
     $("#tuningHead strong").textContent=focusFlow()?.name||"视频画质";
-    $("#applyHD").title=(original?"20 步":"8 步全稠密")+" · 锐化 0.58 · CRF 10，保留时长、帧率与音轨";
+    $("#applyHD").textContent=tela?"恢复 Tela 预设":"套用高清";
+    $("#applyHD").title=(tela?"28 步 Spark":original?"20 步":"8 步全稠密")+" · 锐化 0.58 · CRF 10，保留时长、帧率与音轨";
     const d=tuningValues(),segmented=currentTiming.parts.length>1;
     const t=videoTuning(d,segmented),preset=videoTuning({quality:d.quality,videoModel:d.videoModel});
     $("#tuneSteps").options[0].textContent="预设 · "+preset.steps+" 步";
-    $("#tuneAttention").options[0].textContent=preset.dense?"预设 · 全稠密":"预设 · 稀疏 SLA";
+    $("#tuneAttention").options[0].textContent=tela?"预设 · Spark":preset.dense?"预设 · 全稠密":"预设 · 稀疏 SLA";
     $("#tuneReference").options[0].textContent=preset.protection==="Off"?"预设 · 关闭":"预设 · 强化";
     $("#denseHint").hidden=!t.dense;
     $("#tuneReference").hidden=t.dense;
@@ -592,16 +600,17 @@ export async function createStudio(app,api) {
     $("#segmentHint").textContent=crf.selectedOptions[0]?.disabled?"本次分段使用 CRF 10，保留单镜选项":"分段仅支持自动或 CRF 10";
   }
   function settings(){
+    engines.update();
     const video=mode.value.endsWith("video");
     const videoSelect=$("#videoModel"),h3=videoModelFor(videoSelect.value),original=!!h3.ref2va;
     videoSelect.hidden=!video;
-    videoSelect.title="MiniMax H3 · "+h3.label+(original?" · "+$("#bf16Steps").value+" 步":"")+"\n"+h3.unet+"\n"+h3.encoder;
+    videoSelect.title=h3.checkpoint?h3.label+"\n"+h3.checkpoint:"MiniMax H3 · "+h3.label+(original?" · "+$("#bf16Steps").value+" 步":"")+"\n"+h3.unet+"\n"+h3.encoder;
     $("#model").textContent=video?"MiniMax H3 · "+videoLabel():"生图模型";
     const imageSelect=$("#imageModel"),model=imageModelFor(imageSelect.value);
     imageSelect.hidden=video;
-    imageSelect.title=model.label+"\n"+model.unet+"\n"+model.encoder+"\n"+model.vae;
+    imageSelect.title=model.label+"\n"+(model.checkpoint||[model.unet,model.encoder,model.vae].join("\n"));
     updateTuning(video,original);
-    $("#qualityBox").hidden=!video||original;
+    $("#qualityBox").hidden=!video||original||h3.engine==="tela";
     $("#bf16Box").hidden=!video||!original;
     $("#trackBox").hidden=$("#detailBox").hidden=!video;
     $("#audio").hidden=$("#timing").hidden=action("audioPanel").hidden=!video;
@@ -613,16 +622,18 @@ export async function createStudio(app,api) {
     $("#mix span").textContent=$("#strength").value+"%";
     const {fps,frames}=currentTiming;
     $("#details").textContent=video?durationLabel(frames,fps)+" · "+fps+" fps"+(fps>24?" · 按需补帧":"")+" · "+frames+" 帧 · "+
-      tuningInfo({...tuningValues(),mode:mode.value},currentTiming.parts.length>1):model.short+" · "+$("#imageSteps").value+" 步 · "+$("#imageSampler").value+" / "+$("#imageScheduler").value+" · CFG "+$("#imageCfg").value;
+      tuningInfo({...tuningValues(),mode:mode.value},currentTiming.parts.length>1):model.engine==="tela"?"H3 Image NVFP4 · PDD 6 步 · Euler · CFG 1":model.short+" · "+$("#imageSteps").value+" 步 · "+$("#imageSampler").value+" / "+$("#imageScheduler").value+" · CFG "+$("#imageCfg").value;
     timingNote(video);updateSheet();referenceHint();
     prompt.placeholder=mode.value==="txt2img"?"描述想生成的画面…":video?"输入 @ 选择人物或场景，再描述动作和镜头…":multiImage()?"输入 @ 选择参考图，描述要保留和修改的内容…":"输入 @ 选择底图，描述重绘后的画面…";
   }
   const fields=["mode","imageModel","videoModel","bf16Steps","detail","videoTrack","size","sheetMode","sheetSize","sheetSource","seconds","fps","quality","seed","strength","prompt","sound",...tuningFields];
   const imagePanel=setupImagePanel({$,api,saveDraft,remember,editing:()=>!!focusFlow()});
+  const engines=enginePicker($,imagePanel,()=>editorRefs().length);
   function draft(){
     const d=Object.fromEntries(fields.map(k=>[k,$("#"+k).value]));
     for(const k of tuningFields)if(!d.mode.endsWith("video")||!d[k])delete d[k];
     imagePanel.collect(d);
+    engines.collect(d);
     if(music)d.bgm={...music};
     // Reused results already contain the prefix in plain text. Keep its boundary
     // for four-view parsing only while the original leading lines are intact.
@@ -651,6 +662,7 @@ export async function createStudio(app,api) {
     $("#imageModel").value=imageModelFor(d.imageModel).id;
     imagePanel.fill(d);
     $("#videoModel").value=videoModelFor(d.videoModel).id;
+    engines.fill(d);
     $("#bf16Steps").value=String(originalSteps(d.bf16Steps));
     $("#videoTrack").value=d.videoTrack==="silent"?"silent":"normal";
     $("#detail").value=["light","off"].includes(d.detail)?d.detail:"clear";
@@ -664,6 +676,8 @@ export async function createStudio(app,api) {
   function saveDraft(e){
     const editor=focusFlow();
     const target=e?.target;
+    if((target===$("#videoModel")||target===$("#engine"))&&editor){remember();action("undo").disabled=false}
+    if(target===$("#engine")||target===mode)engines.select();
     if(target===$("#imageModel")){
       if(editor){remember();action("undo").disabled=false}
       imagePanel.changeModel();
@@ -689,6 +703,7 @@ export async function createStudio(app,api) {
     save(e?.type==="input");
   }
   for(const key of fields)$("#"+key).oninput=saveDraft;
+  $("#engine").oninput=saveDraft;
   $("#closeTuning").onclick=()=>{$("#settings").hidden=true};
   $("#applyHD").onclick=()=>{
     if(focusFlow())remember();
@@ -710,7 +725,7 @@ export async function createStudio(app,api) {
     const refs=f?pictures(f,board.items):editorRefs();
     const single=redraw&&!multiImage();
     if(redraw&&!single&&f&&!f.inputs.includes(o.id)&&refs.length>=chosenImageModel().references)
-      return notify("Qwen 最多支持 10 张参考图，请先断开一张图片");
+      return notify("当前模型最多支持 10 张参考图，请先断开一张图片");
     if(!redraw&&f&&!f.inputs.includes(o.id)&&refs.length>=limits.ref2video)
       return notify("H3 最多支持 9 张参考图，请先断开一张图片");
     const {start,end}=range,previous=prompt.value,scroll=prompt.scrollTop;
@@ -728,6 +743,7 @@ export async function createStudio(app,api) {
       prompt.setRangeText(token,start,end,"end");
       caret=start+token.length;
     }
+    if(!redraw&&$("#videoModel").value==="tela-fl2va")$("#videoModel").value="tela-ref2va";
     const d={...draft(),mode:target};
     if(!f){
       const source=current();
@@ -1191,7 +1207,7 @@ export async function createStudio(app,api) {
     for(const button of menu.querySelectorAll("[data-kind]")){
       if(button.dataset.kind==="join"){button.hidden=!!from.length&&!from.some(videoSource);continue}
       if(from.length&&from.every(videoSource)){button.hidden=true;continue}
-      const max=button.dataset.kind==="img2img"?(chosenImageModel().references??1):limits[button.dataset.kind];
+      const max=button.dataset.kind==="img2img"?(newImageModel().references??1):limits[button.dataset.kind];
       button.hidden=refs>max||voices>(button.dataset.kind==="ref2video"?3:button.dataset.kind.endsWith("video")?1:0);
     }
     menu.querySelector("strong").textContent=from.length?"已选 "+from.length+" 个输入":"添加节点";
@@ -1200,9 +1216,14 @@ export async function createStudio(app,api) {
     menu.style.left=clamp(x,8,Math.max(8,panel.clientWidth-menu.offsetWidth-10))+"px";
     menu.style.top=clamp(y,8,Math.max(8,panel.clientHeight-menu.offsetHeight-10))+"px";
   }
+  function newImageModel(){
+    if($("#engine").value==="tela")return imageModelFor("tela-image");
+    return chosenImageModel().engine?imageModelFor("int8"):chosenImageModel();
+  }
   function newNode(kind,sources,at){
     const f=newFlow(kind);
-    if(kind.endsWith("img"))f.draft.imageModel=chosenImageModel().id;
+    if(kind.endsWith("img"))f.draft.imageModel=newImageModel().id;
+    else if($("#engine").value==="tela")f.draft.videoModel=defaultTelaVideo(kind);
     for(const a of sources.filter(a=>!isVoice(a)))connect(f,a,board.items);
     for(const a of sources.filter(isVoice))connect(f,a,board.items);
     if(sources.length&&!at){
@@ -1690,6 +1711,7 @@ export async function createStudio(app,api) {
   }
   function setMode(m){
     mode.value=m;
+    engines.select();
     const a=current();
     if(isImage(a)&&!m.startsWith("txt")){
       const ratio=a.w/a.h;
@@ -1762,7 +1784,9 @@ export async function createStudio(app,api) {
       selected=new Set([job.o.id]);mark();fit([job.o]);save();
     }
   });
+  const checkTela=telaPreflight(request);
   async function enqueue(graph,prompt_id=uid(),task){
+    await checkTela(graph);
     await adaptModels(graph, request);
     const extra_data=task?{infinite_studio:{task_id:task.plan?.taskId||prompt_id,title:(task.title||modes[task.params.mode])+jobTitle(task),...(task.params.sheetActive?{sheet:true}:{}),parts:task.plan?.parts.length||1}}:{};
     const data=await request("/prompt",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:graph,prompt_id,extra_data})});
@@ -2022,7 +2046,7 @@ export async function createStudio(app,api) {
         let outputs=savedNodes.flatMap(x=>x.images||x.videos||x.gifs||[]).filter(x=>x.type==="output"&&mediaExt.test(x.filename));
         if(!h||h.status?.status_str==="error"||!outputs.length){
           const err=h?.status?.messages?.find(m=>m[0]==="execution_error")?.[1];
-          const msg=err?.exception_message || (h?"生成已中止或没有输出":"任务记录不可用，请查看素材库");
+          const msg=telaErrorMessage(err?.exception_message) || (h?"生成已中止或没有输出":"任务记录不可用，请查看素材库");
           failedJob(b,o,msg);continue;
         }
         if(o.plan&&!o.plan.taskId){
