@@ -1,4 +1,5 @@
-import {buildPrompt,imageModelFor} from "./recipes.mjs?v=imageModels2";
+import {buildPrompt,imageModelFor} from "./recipes.mjs?v=tela1";
+import {addTelaImage} from "./tela-image.mjs?v=tela1";
 import {detectSheet,sheetPrompts} from "./sheet-prompt.mjs?v=studio14";
 
 export function sheetLayout(d){
@@ -29,10 +30,11 @@ function viewPrompt(key,description){
 export function sheetGraph(options,layout){
   const {prompt,mode,denoise,sheetSource}=options;
   const p=sheetPrompts(prompt,options.promptPrefix);
-  const qwen=imageModelFor(options.imageModel).family==="qwen";
+  const family=imageModelFor(options.imageModel).family;
+  const qwen=family==="qwen",tela=family==="tela",referenceModel=qwen||tela;
   const ref=mode==="img2img",fullBody=ref&&sheetSource==="body";
-  const g=buildPrompt({...options,mode:qwen?mode:"txt2img",prompt:viewPrompt("front",p.front),
-    width:768,height:1536,images:qwen?options.images:[],voices:[]});
+  const g=buildPrompt({...options,mode:referenceModel?mode:"txt2img",prompt:viewPrompt("front",p.front),
+    width:768,height:1536,images:referenceModel?options.images:[],voices:[]});
   const node=(id,class_type,inputs)=>{
     g[id]={class_type,inputs};return [String(id),0];
   };
@@ -44,8 +46,15 @@ export function sheetGraph(options,layout){
     const mask=node(id,"SolidMask",{width,height,value:1});
     return node(id+1,"FeatherMask",{mask,left:lr,right:lr,top,bottom});
   };
-  const body=["18",0];
+  const body=g[19].inputs.images;
   const sample=(base,text,latent_image,amount)=>{
+    if(tela){
+      const {model,seed}=g[17].inputs;
+      const portrait=base===300;
+      return addTelaImage(g,base+17,{model,seed,ref_image:body,
+        width:portrait?960:768,height:portrait?1152:1536,
+        prompt:"保持 <Picture 1> 中人物的身份、服饰和画风一致。"+text.replace(/<Picture\s+\d+>/gi,"<Picture 1>")});
+    }
     let positive,negative;
     if(qwen){
       // The front combines all supplied references. Use the resulting character
@@ -74,7 +83,7 @@ export function sheetGraph(options,layout){
   const blank=["16",0];
   const side=sample(100,viewPrompt("side",p.side),blank,1);
   const back=sample(200,viewPrompt("back",p.back),blank,1);
-  if(ref&&!qwen){
+  if(ref&&!referenceModel){
     // Reuse the normal input-path and strength checks, including [output].
     const base=buildPrompt({...options,width:768,height:1536,voices:[]});
     g[4]=base[4];
@@ -85,9 +94,9 @@ export function sheetGraph(options,layout){
     }
   }
   let front=body,detail;
-  if(qwen){
+  if(referenceModel){
     // A fresh close-up can change the framing and cannot be pasted over the face.
-    const latent=node(316,"EmptyLatentImage",{width:960,height:1152,batch_size:1});
+    const latent=qwen?node(316,"EmptyLatentImage",{width:960,height:1152,batch_size:1}):null;
     detail=sample(300,p.portrait,latent,1);
   }else{
     const head=node(300,"ImageCrop",{image:body,x:184,y:0,width:400,height:480});

@@ -576,13 +576,23 @@ header [data-do=queue]::after{content:"";position:absolute;bottom:0;left:0;heigh
 main.connecting .rail > [data-voice-actor]:hover{outline:2px solid #d8bcff}
 
 
-#composer :is(#imageModel,#videoModel){height:26px;font-size:12px;font-weight:550;color:#b7efe1;background-color:#253d38;border:1px solid #3e6159;padding:0 24px 0 8px;max-width:152px}
-#composer #imageModel{appearance:auto;background-image:none;padding-right:5px;max-width:100%;flex:none}
-#composer :is(#imageModel,#videoModel):hover{background-color:#304f47}
-#composer :is(#imageModel,#videoModel):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@container (max-width:570px){
+#composer :is(#engine,#imageModel,#videoModel){height:27px;font-size:12px;font-weight:550;color:#b7efe1;background-color:#253d38;border:1px solid #3e6159;padding:0 5px 0 8px;max-width:100%;flex:none;appearance:auto;background-image:none}
+#composer #engine{color:#d6deec;background-color:#2c323d;border-color:#495260}
+#composer #engine:has([value=tela]:checked){color:#d4d1ff;background-color:#393453;border-color:#665d91}
+#composer :is(#engine,#imageModel,#videoModel):hover{border-color:#80bdaf}
+#composer :is(#engine,#imageModel,#videoModel):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#composer .composeTop{flex-wrap:wrap;height:auto;min-height:28px}
+#composer .composeTop #model{flex:1 1 0}
+#composer .composeTop .fill{flex:0}
+@container (max-width:680px){
   #composer .composeTop #model{display:none}
-  #composer .composeTop{flex-wrap:wrap;height:auto}
+  #composer .composeTop .fill{flex:1}
+  #composer .composeTop #jobs{display:none}
+}
+@container (max-width:585px){
+  #composer .composeTop .fill{flex-basis:100%;height:0}
+  #composer .composeTop{row-gap:3px}
+  #composer .composeTop [data-do=mention]{margin-right:auto}
 }
 
 /* Shared prompt prefixes */
@@ -720,7 +730,9 @@ section.pop:has(.cast-panel){width:min(760px,95vw)}
 #batchReport{margin:0 0 10px;padding:7px 10px;background:#202b2c;border-radius:7px;font-size:12px;color:#bde9df}
 #batchReport summary{cursor:pointer}
 #batchReport div{margin-top:6px;white-space:pre-line;overflow-wrap:anywhere;max-height:22vh;overflow:auto;color:var(--ink)}
-@media(max-width:1520px){
+header:has(.batchActions) :is(strong,#saved){white-space:nowrap}
+header:has(.batchActions) [data-do=boards]{flex-shrink:1;min-width:80px}
+@media(max-width:1640px){
  header:has(.batchActions){gap:3px;padding:0 10px}
  header:has(.batchActions) button.labeled{padding:0 7px}
  header:has(.batchActions) button.labeled:not([data-do=boards]) svg{display:none}

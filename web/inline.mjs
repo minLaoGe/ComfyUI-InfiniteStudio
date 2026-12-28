@@ -1,4 +1,4 @@
-import {mentionRanges,referenceIssues} from "./mentions.mjs?v=refErrors1";
+import {mentionRanges,referenceIssues} from "./mentions.mjs?v=tela1";
 
 // Keep the stored value and clipboard plain. DOM chip text is exactly its
 // original @alias, so offsets in the prompt and in the rendered text agree.

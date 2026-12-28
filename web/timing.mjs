@@ -1,7 +1,7 @@
-import {partLimit,buildPrompt,buildJoin,usesH3References,imageModelFor,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=imageModels2";
-import {sceneViewsGraph} from "./scene-views.mjs?v=imageModels2";
+import {partLimit,buildPrompt,buildJoin,usesH3References,imageModelFor,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=tela1";
+import {sceneViewsGraph} from "./scene-views.mjs?v=tela1";
 import {mixBgm} from "./bgm.mjs?v=studio9";
-import {sheetLayout,sheetGraph} from "./sheet.mjs?v=imageModels2";
+import {sheetLayout,sheetGraph} from "./sheet.mjs?v=tela1";
 
 export const isSceneViews=d=>d?.mode==="img2img"&&d.sheetMode==="scene";
 
@@ -12,7 +12,8 @@ export const defaultRate=size=>/^(1280×720|720×1280)$/.test(size)?60:24;
 export const durationLabel=(frames,fps)=>+((frames/fps).toFixed(3))+" 秒";
 
 export function timing(d={}){
-  const fps=rates.includes(Number(d.fps))?Number(d.fps):defaultRate(d.size);
+  const fallback=videoModelFor(d.videoModel).engine==="tela"?24:defaultRate(d.size);
+  const fps=rates.includes(Number(d.fps))?Number(d.fps):fallback;
   const frames=d.seconds!=null?Math.round(Number(d.seconds)*fps):Number(d.frames)||5*fps;
   if(!Number.isInteger(frames)||frames<fps||frames>fps*maxSeconds)
     throw new Error("视频时长应为 1 至 "+maxSeconds+" 秒");
@@ -47,6 +48,7 @@ export function prepareJob(d,source){
     delete params.detail;
   }else{
     params.videoModel=videoModelFor(d.videoModel).id;
+    if(videoModelFor(params.videoModel).engine==="tela")delete params.tuneReference;
     if(videoModelFor(params.videoModel).ref2va){
       params.quality="max";
       params.bf16Steps=String(originalSteps(d.bf16Steps));
@@ -93,7 +95,10 @@ export function graphFor({params:d,width,height,plan}){
   options.frames=plan.parts[index];
   options.seconds=options.frames/Number(d.fps);
   options.seed=Number(d.seed)+index;
-  if(!Number.isSafeInteger(options.seed))options.seed=index-1;
+  if(videoModelFor(d.videoModel).engine==="tela"){
+    // Only the increment can wrap. An invalid user-supplied base still fails.
+    if(Number(d.seed)<=0xFFFFFFFF&&options.seed>0xFFFFFFFF)options.seed-=2**32;
+  }else if(!Number.isSafeInteger(options.seed))options.seed=index-1;
   const final=index===plan.parts.length-1;
   const previous=index?savedPath(plan.tail):null;
   if(separateGuide(d)){

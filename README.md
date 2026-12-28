@@ -86,6 +86,14 @@ git clone https://github.com/minLaoGe/ComfyUI-InfiniteStudio.git
 
 角色音色库可复用用户自己的录音。独立 Qwen 语音后端不随仓库发布，未检测到对应节点时隐藏该入口。H3 原声音轨不依赖它。请只使用有权使用的肖像、声音和素材。
 
+### 可选的 Tela 推理引擎
+
+选择生成节点，在提示词上方将「ComfyUI 原生」切到「Tela · NVFP4」。图片使用 H3 Image，视频可选多图参考 Ref2VA 或首尾帧 FL2VA。每个节点单独保存选择，批量入队时可混用两种引擎，旧画布仍默认使用原生模型。
+
+先在支持 NVFP4 的本机安装 [Tela 及其 ComfyUI 节点](https://github.com/sfumato-ai/tela/tree/main/comfyui)，按官方说明配置 [H3 权重](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4)、编码器和 VAE。启动 `tela serve`，确保监听地址与节点默认的 `server_url` 一致，例如 `http://127.0.0.1:8080`。画布仅使用本机回环地址，任务仍经 ComfyUI 队列提交。使用原生模型时无需安装 Tela。
+
+默认串行队列会在 Tela 任务开始时释放 ComfyUI 缓存的模型显存。切回原生引擎时，模型可能需要重新加载。启用多工作流并发时会跳过自动释放，以免影响其他任务。
+
 ### 生图模型文件
 
 在 `ComfyUI/models/` 下按列存放文件。在「文生图」或「图生图」的提示词上方用下拉框[切换图片模型](使用说明.md#切换图片模型)。Qwen 使用标准版，默认无需提示词扩写模型。

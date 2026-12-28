@@ -1,4 +1,4 @@
-import {imageModelFor} from "./recipes.mjs?v=imageModels2";
+import {imageModelFor} from "./recipes.mjs?v=tela1";
 
 // Visible aliases follow a card ID. Only the final graph uses positional H3 tags.
 export const pictureName=o=>String(o.name||o.path?.split("/").pop()?.replace(/\.[^./]+$/,"")||"图片")
@@ -78,9 +78,10 @@ export function redrawMention(source,refs,bindings,image,{start,end:stop}){
 }
 
 export function redrawPrompt(text,refs,bindings,imageModel){
-  const qwen=imageModelFor(imageModel).family==="qwen";
+  const family=imageModelFor(imageModel).family;
+  const qwen=family==="qwen",tela=family==="tela";
   const ranges=mentionRanges(text,refs,bindings);
-  if(qwen){
+  if(qwen||tela){
     const [issue]=referenceIssues(text,refs,bindings,ranges);
     if(issue)throw new Error(issue.message+"，请从 @ 列表中重新选图");
   }
@@ -88,10 +89,13 @@ export function redrawPrompt(text,refs,bindings,imageModel){
   for(const t of ranges.reverse()){
     if(!t.id)continue;
     if(!t.ref)throw new Error("@"+t.name+" 对应的底图已断开，请点击标签重新选图");
-    const name=qwen?"<image"+(t.index+1)+">":pictureName(t.ref);
+    const name=tela?"<Picture "+(t.index+1)+">":qwen?"<image"+(t.index+1)+">":pictureName(t.ref);
     plain=plain.slice(0,t.start)+name+plain.slice(t.end);
   }
-  return plain;
+  if(!tela)return plain;
+  const conflict=conflictFor(text,refs);
+  if(conflict)throw new Error(conflict+"，请点击旧编号重新选图");
+  return plain.replace(/\{\{\s*ref\s*(\d+)\s*\}\}/gi,(_,n)=>"<Picture "+Number(n)+">");
 }
 
 export function bindPrompt(text,refs,bindings=[]){
@@ -140,7 +144,7 @@ export function installMentions({root,prompt,choices,mode,select,thumbnail,multi
     const multi=mode().endsWith("img")&&multiImage();
     const redraw=mode().endsWith("img")&&!multi,hasBase=options.some(item=>item.n);
     heading.textContent=!options.length?"先把图片拖入画布":!visible.length?"没有匹配的图片，试试输入图名":
-      multi?"选择 Qwen 参考图 · 最多连接 10 张，回车确认":redraw?(hasBase?"图生图仅用一张底图，换图会同步更新本节点的 @ 引用":"选择图生图底图 · 回车确认"):
+      multi?"选择参考图 · 最多连接 10 张，回车确认":redraw?(hasBase?"图生图仅用一张底图，换图会同步更新本节点的 @ 引用":"选择图生图底图 · 回车确认"):
       mode()==="ref2video"?"选择参考图 · ↑ ↓ 移动，回车确认":"选择后使用「参考图生视频」";
     menu.append(heading);
     visible.forEach(({o,n},i)=>{

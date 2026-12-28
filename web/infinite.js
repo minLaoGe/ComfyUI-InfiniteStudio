@@ -4,7 +4,7 @@ import { api } from "../../scripts/api.js";
 let studio;
 async function openBoard() {
   try {
-    studio ??= import("./studio.mjs?v=refErrors1").then(m => m.createStudio(app, api));
+    studio ??= import("./studio.mjs?v=tela3").then(m => m.createStudio(app, api));
     (await studio).open();
   } catch (e) {
     studio = null;

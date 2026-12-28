@@ -1,6 +1,6 @@
-import {resolveInputs,pictures} from "./flow.mjs?v=refErrors1";
-import {redrawPrompt} from "./mentions.mjs?v=refErrors1";
-import {prepareJob,taskGraph} from "./timing.mjs?v=imageModels2";
+import {resolveInputs,pictures} from "./flow.mjs?v=tela1";
+import {redrawPrompt} from "./mentions.mjs?v=tela1";
+import {prepareJob,taskGraph} from "./timing.mjs?v=tela1";
 
 const imageModes=new Set(["txt2img","img2img"]);
 const videoModes=new Set(["txt2video","img2video","ref2video"]);
