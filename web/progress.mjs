@@ -1,6 +1,7 @@
 // ComfyUI publishes both single-node ticks and full progress_state snapshots.
 // Never tie a tick to the position in the queue or to the checkpoint directory.
 const stages={
+  InfiniteStudioPrepareTela:"Tela · 释放原生模型显存",VRAM_Debug:"释放原生模型显存",StringSubstring:"准备文本",
   TelaRefs:"Tela · 准备参考素材",TelaAdvancedOptions:"Tela · 设置采样参数",
   TelaImageRender:"Tela · 生成图片",TelaVideoRender:"Tela · 生成视频",
   UNETLoader:"加载模型",CLIPLoader:"加载文本模型",VAELoader:"加载编解码器",

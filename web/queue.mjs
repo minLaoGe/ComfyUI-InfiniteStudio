@@ -1,4 +1,4 @@
-import {queueProgress} from "./progress.mjs?v=tela1";
+import {queueProgress} from "./progress.mjs?v=tela3";
 
 export function sortQueue(rows){
   return rows.slice().sort((a,b)=>Number(a[0])-Number(b[0])||(a[1]<b[1]?-1:a[1]>b[1]?1:0));

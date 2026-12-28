@@ -4,7 +4,7 @@ import {setupMode,drawSource} from "./fast-mode.mjs";
 import {createHistory} from "./fast-history.mjs";
 import {installResourceNav} from "./resource-nav.mjs?v=tela1";
 import {enginePicker,defaultTelaVideo} from "./engine-picker.mjs?v=tela1";
-import {telaPreflight,telaErrorMessage} from "./tela-common.mjs?v=tela2";
+import {telaPreflight,telaErrorMessage} from "./tela-common.mjs?v=tela3";
 import {installTagEditor} from "./image-tags.mjs?v=tags2";
 import {candidates,submitBatch} from "./batch-queue.mjs?v=tela1";
 import { adaptModels } from "./models.mjs";
@@ -22,7 +22,7 @@ import {aliasFor,pictureName,oldTags,conflictFor,installMentions,mentionRanges,r
 import {paintText,installEditor} from "./inline.mjs?v=tela1";
 import {openSound,prepareSound} from "./sound.mjs?v=studio18-cast1";
 import {organizeCanvas} from "./layout.mjs?v=studio5";
-import {queuePanel,sortQueue} from "./queue.mjs?v=tela1";
+import {queuePanel,sortQueue} from "./queue.mjs?v=tela3";
 
 const paths = {
   tag:"M3 4a1 1 0 0 1 1-1h8l9 9-9 9-9-9zM9.2 8a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 1 1 2.4 0",

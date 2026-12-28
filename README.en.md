@@ -96,6 +96,8 @@ Select a generation card and switch **ComfyUI 原生** to **Tela · NVFP4** abov
 
 Install [Tela and its ComfyUI nodes](https://github.com/sfumato-ai/tela/tree/main/comfyui) on a compatible NVFP4 machine. Configure the [H3 checkpoints](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4), encoder and VAEs per Tela’s documentation. Start `tela serve` on the loopback address matching the nodes’ default `server_url`, for example `http://127.0.0.1:8080`. Jobs still go through the ComfyUI queue. Native presets work without Tela.
 
+With the default serial queue, each Tela job releases cached ComfyUI model weights when it starts. Switching back to the native engine may reload those weights. Automatic unloading is disabled when concurrent workflows are enabled.
+
 ### Image model files
 
 Place the files in the indicated folders under `ComfyUI/models/`. In text-to-image or image-to-image mode, [choose a preset](docs/USER-GUIDE.en.md#make-images-and-character-sheets) from the dropdown above the prompt. The standard Qwen preset works without a prompt enhancement model.

@@ -224,3 +224,72 @@ test('hot upgrades skip only a missing health route and keep validating node def
   assert.equal(telaErrorMessage('CUDA out of memory'),'CUDA out of memory')
   assert.equal(telaErrorMessage(undefined),undefined)
 })
+
+test('Tela renderers depend on one execution-time memory release per server',async t=>{
+  localCanvas(t)
+  const url='http://127.0.0.1:18888'
+  const preflight=telaPreflight(async path=>{
+    const kind=path.split('/').pop()
+    if(path.startsWith('/infinite-studio/'))return {ok:true}
+    assert.ok(path.startsWith('/object_info/'))
+    if(kind==='InfiniteStudioPrepareTela')return {[kind]:{output:['STRING']}}
+    return {[kind]:{input:{required:{server_url:['STRING',{default:url}]}}}}
+  })
+  for(const fixture of ['tela-sheet','tela-scene','tela-ref-voice','tela-text','tela-image']){
+    const graph=build(fixture)
+    const original=structuredClone(graph)
+    await preflight(graph)
+    await preflight(graph)
+    assert.equal(ofType(graph,'InfiniteStudioPrepareTela').length,1)
+    for(const [id,n] of Object.entries(original)){
+      if(n.class_type.endsWith('Render')){
+        const [key,slot]=graph[id].inputs.server_url
+        assert.equal(slot,0)
+        assert.equal(graph[key].class_type,'InfiniteStudioPrepareTela')
+        assert.equal(graph[key].inputs.server_url,url)
+        n.inputs.server_url=[key,slot]
+      }
+      assert.deepEqual(graph[id],n)
+    }
+  }
+  const native=build('native-h3')
+  await preflight(native)
+  assert.deepEqual(native,build('native-h3'))
+})
+
+test('hot upgrades use KJNodes only on a serial ComfyUI server',async t=>{
+  localCanvas(t)
+  for(const parallel of [true,false]){
+    const graph=build('tela-ref-voice')
+    const prepare=telaPreflight(async path=>{
+      const type=path.split('/').pop()
+      if(path.startsWith('/infinite-studio/'))throw Object.assign(Error('missing'),{status:404})
+      if(type==='InfiniteStudioPrepareTela')return {}
+      if(type==='StringSubstring')return {[type]:{output:['STRING']}}
+      if(type==='VRAM_Debug')return {VRAM_Debug:{output:['*'],input:{
+        required:{unload_all_models:[],empty_cache:[],gc_collect:[]},optional:{any_input:['*']}}}}
+      if(path==='/system_stats')return {system:{argv:parallel?['--max-concurrent-workflows=2']:[]}}
+      return {[type]:{input:{required:{server_url:['STRING',{default:'http://localhost:18080'}]}}}}
+    })
+    await prepare(graph)
+    if(parallel){
+      assert.equal(render(graph).server_url,'http://localhost:18080')
+      assert.equal(ofType(graph,'VRAM_Debug').length,0)
+    }else{
+      const [id,slot]=render(graph).server_url
+      assert.equal(slot,0)
+      assert.equal(graph[id].class_type,'VRAM_Debug')
+      const [trigger,index]=graph[id].inputs.any_input
+      assert.equal(index,0)
+      assert.deepEqual(graph[id].inputs,{any_input:[trigger,0],unload_all_models:true,empty_cache:true,gc_collect:true})
+      assert.equal(graph[trigger].class_type,'StringSubstring')
+      const input=graph[trigger].inputs
+      assert.equal(input.string.slice(input.start,input.end),'http://localhost:18080')
+      await prepare(graph)
+      assert.notEqual(input.string,graph[trigger].inputs.string)
+    }
+  }
+  const error=telaErrorMessage('Tela render failed\ntela: GPU 0 out of memory: 0.8 / 15.9 GiB free [preflight]\nPID list')
+  assert.match(error,/显存不足.*0\.8 \/ 15\.9 GiB/)
+  assert.doesNotMatch(error,/PID list/)
+})
