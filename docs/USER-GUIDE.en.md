@@ -18,7 +18,8 @@ Use the lightning bolt beside the zoom controls to toggle **高性能** (High pe
 
 1. Click the note icon at the top right of a node or select the node and press `N`. Edit the note beside the node. You can keep several panels open at once. Drag a panel's header to move it or double-click the header to restore automatic placement.
 2. Click **+** to add another note. Click **×** or the note icon again to collapse the panel. A gold dot marks nodes with notes. Notes save automatically with the board and start collapsed when you switch or reopen boards.
-3. **Notes stay out of generation prompts.** For example, put `A small boat passes under a stone bridge.` in the node prompt and “一叶小舟穿过石桥” in the note. Write and update translations manually.
+3. Click **复制** in the header to copy the note. For multiple notes, click **复制** beside one note or **复制全部** in the header to copy all nonempty notes. This preserves line breaks and puts a blank line between notes.
+4. **Notes stay out of generation prompts.** For example, put `A small boat passes under a stone bridge.` in the node prompt and “一叶小舟穿过石桥” in the note. Write and update translations manually.
 
 [Back up the layout and media](#back-up-and-clear-a-board) before upgrading. On first load of an older board, the plugin moves text from notes wired to a generation node to the start of its prompt in connection order. Blue prefix cards stay separate. Use the copy icon above the prompt to verify the combined text. You can still edit the original notes. Changes to a shared note appear on all its nodes. The note icon on the left toolbar shows older notes without an assigned node.
 
@@ -86,7 +87,7 @@ Choose **+** on the left to add a node. Drag from **+** on a source card to a ta
 | On-screen mode | Input |
 | --- | --- |
 | 文生图 · Text to image | A prompt with an optional prefix |
-| 图生图 · Image to image | One source image |
+| 图生图 · Image to image | One image, or up to ten with Qwen outside the scene grid |
 | 文生视频 · Text to video | A prompt without reference images |
 | 图生视频 · Image to video | One opening frame, optionally followed by one ending frame |
 | 参考图生视频 · Reference video | One to nine images, in reference order |
@@ -105,28 +106,38 @@ All five generation modes accept shared prefixes. A Chinese four-view instructio
 
 ## Make images and character sheets
 
-Choose a Z-Image Turbo preset above the prompt. **老版 · INT8 + FP8** is the default. **新版 · 双 BF16** loads a BF16 model and encoder and generally needs more memory. Each card keeps its preset, including copied branches. The queue shows the model selected at submission.
+Select a text-to-image or image-to-image node, then choose a model from the dropdown above the prompt. The canvas selects the [matching model, encoder and VAE](../README.en.md#image-model-files). Switching model families loads that family's sampling defaults.
 
-For image-to-image, type **@** or select **@ 底图** and pick a thumbnail. Picking an image in text-to-image switches the mode. Select the thumbnail again to replace the source while retaining the seed, size, notes and redraw strength. A higher **重绘** value usually permits larger changes.
+| Dropdown option | Steps | CFG | Sampler | Scheduler |
+| --- | --- | --- | --- | --- |
+| Z-Image Turbo · INT8 | 8 | 1 | `res_multistep` | `simple` |
+| Z-Image Turbo · BF16 | 8 | 1 | `res_multistep` | `simple` |
+| Qwen-Image 2.1 · INT8 | 25 | 1 | `euler` | `simple` |
+| Qwen-Image 2.1 · BF16 | 25 | 1 | `euler` | `simple` |
+| Anima Aesthetic 1.1 | 30 | 4 | `er_sde` | `simple` |
+
+Each node keeps its selection when copied, reused or submitted in a batch. Older nodes without a selection use Z-Image Turbo · INT8. Queued jobs keep the model chosen at submission.
+
+Type `@` and pick a thumbnail to add an image. This switches text-to-image to image-to-image. With **Qwen-Image 2.1**, repeat `@` to add up to ten references, for example `Place @Potter beside the window in @Teahouse. Keep the blue apron.` Scene grids take one source. With **Z-Image Turbo or Anima**, picking another thumbnail replaces the single source and updates its mentions.
+
+A red node border and red `@` mark an unknown, ambiguous, disconnected or empty image reference. The message below the prompt shows the line number and cause. Click **定位** (Locate) to select the reference, then pick the intended image from the `@` menu. The warning clears automatically.
 
 ### Adjust image settings
 
 Click **详细参数** (Details) on the image node or the sliders icon above the prompt. Choose **输出布局** (Output layout). To compare settings, fix the seed and change one parameter at a time.
 
-| Parameter | Default | What to try |
-| --- | --- | --- |
-| Steps, sampler and scheduler | 8, `res_multistep`, `simple` | Choices reflect your local KSampler. More steps increase sampling time. |
-| CFG and Shift | 1 and 3 | Standard sampling skips negative guidance at CFG 1. To test **负面提示词** (Negative prompt), raise CFG slightly above 1. |
-| 重绘强度 (Redraw strength) | 65% | Lower values generally preserve more of the source. Scene views have separate strengths for each direction. |
+- Samplers and schedulers come from your local KSampler. Standard sampling skips negative guidance at CFG 1.
+- Only Z-Image shows Shift, which defaults to 3. **重绘强度** (Redraw strength) defaults to 65% for Z-Image and Anima. Lower values generally preserve more of the source.
+- Qwen uses the images and prompt directly and hides redraw strength. Describe what should stay the same and what should change.
 
 **恢复默认** (Reset) restores sampling and redraw settings. It preserves the model, dimensions, seed and prompt text, including negative and directional prompts. Clear the text fields separately when needed.
 
 ### Get four views of a character
 
-1. Start with text alone or select one centered front-facing reference on white. For a headshot, choose **底图为正面头像**. For a full body with the entire head and both feet visible, choose **底图为正面全身**.
+1. Start with text alone or select a centered front-facing reference on white. For Z-Image and Anima, choose **底图为正面头像** for a headshot or **底图为正面全身** for a full body with the entire head and both feet visible.
 2. **For English prompts, select 角色四视角 (Character views) manually.** The automatic layout detector recognizes Chinese descriptions. Check that **四视角 · 特写 / 正面 / 侧面 / 背面** appears below the prompt before generating. Choose **普通单图** for a single image.
 3. Describe age, face, hair, clothing and footwear. Avoid directions that force every view to face the camera. To select the photographic template explicitly, include `采用真人摄影`. The built-in sheet prompt defaults to a stylized 3D look.
-4. The final white sheet places a face close-up on the left and front, profile and back views on the right. The close-up and front view share the refined face. Profile and back use separate samples with the same description and seed. Inspect garment details and hair for differences.
+4. The white sheet places a face close-up on the left and front, profile and back views on the right. Qwen uses the generated front view as the reference for the other three views. Compare hair, clothing and footwear across the sheet.
 5. Native layout is 3840 × 1600. **8K 放大** doubles it to 7680 × 3200. **自动尺寸** also selects this upscale if the text mentions 8K. Keep the same seed and inputs for repeatability.
 
 Example subject for manual four-view mode
@@ -139,8 +150,8 @@ A 28-year-old ceramic artist with a square chin and a slightly raised left eyebr
 
 1. Add one scene image, ideally 16:9 landscape. Drag from **+** on the right edge of the image to empty space and select **图生图** (Image to image) to create a node. Choose **场景四视图** (Scene views) in the layout menu. This mode needs one source image.
 2. In the main prompt, describe what stays the same, such as “An empty pottery studio, pale wood furniture, gray brick floor, soft morning light.” Click **四视图参数** (View settings) and expand **右、后、左提示词** (Right, back, left prompts). Try “a row of jars against the wall” on the right, “a blue curtain across the entrance” behind the camera and “a workbench under a wide window” on the left. Blank fields use the main prompt plus a built-in direction.
-3. Start with 65% redraw strength for the right, 75% for the back and 65% for the left. If a view repeats the front composition, raise its strength. Lower it if objects change too much. **方向权重** (Direction weight) starts at 65% directional guidance and 35% main prompt. Set it to 0% to use only the main prompt.
-4. **参考图裁切** (Reference crop) defaults to the full reference. **左右等比取景** takes a matching crop from each side for the side views. **旧版侧裁拉伸** reproduces older stretched crops. Blur radius 0 disables blur. Direction seeds increment by default. Choose **三个方向相同** to reuse one seed for all three.
+3. For Qwen, use the directional prompts and proceed to the seed settings. For Z-Image or Anima, start with 65% redraw strength for the right, 75% for the back and 65% for the left. If a view repeats the front composition, raise its strength. Lower it if objects change too much. **方向权重** (Direction weight) starts at 65% directional guidance and 35% main prompt. Set it to 0% to use only the main prompt.
+4. Direction seeds increment by default. Choose **三个方向相同** to reuse one seed for all three. For Z-Image and Anima, **参考图裁切** (Reference crop) defaults to the full reference. **左右等比取景** takes a matching crop from each side for the side views. **旧版侧裁拉伸** reproduces older stretched crops. Blur radius 0 disables blur.
 5. Check for **场景四视图 · 1536×864** before clicking **生成**. The queue tracks three redraws, assembly and saving. You get one image with four 768 × 432 tiles.
 
 | Left column | Right column |
@@ -148,7 +159,7 @@ A 28-year-old ceramic artist with a square chin and a slightly raised left eyebr
 | Front 0°, resized source with no sampling | Right 90° |
 | Left 270° | Back 180° |
 
-The model infers the other three views. Compare doors, objects and light across tiles for continuity. If nodes are missing, check `ImageStitch` and `ConditioningAverage`, plus `ImageCrop` for side cropping and `ImageBlur` for blur.
+The model infers the other three views. Compare doors, objects and light across tiles for continuity. If nodes are missing, check `ImageStitch`. Z-Image and Anima also need `ConditioningAverage`, plus `ImageCrop` for side cropping and `ImageBlur` for blur.
 
 ## Set up a video shot
 

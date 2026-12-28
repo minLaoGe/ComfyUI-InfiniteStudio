@@ -1,6 +1,6 @@
-import {resolveInputs,pictures} from "./flow.mjs?v=memo2";
-import {redrawPrompt} from "./mentions.mjs?v=studio7";
-import {prepareJob,taskGraph} from "./timing.mjs?v=studio20-image1";
+import {resolveInputs,pictures} from "./flow.mjs?v=refErrors1";
+import {redrawPrompt} from "./mentions.mjs?v=refErrors1";
+import {prepareJob,taskGraph} from "./timing.mjs?v=imageModels2";
 
 const imageModes=new Set(["txt2img","img2img"]);
 const videoModes=new Set(["txt2video","img2video","ref2video"]);
@@ -41,8 +41,8 @@ export function prepareFlow(f,items){
   let submission=prepared;
   if(d.mode==="img2img"){
     const refs=pictures(f,items);
-    const params={...prepared.params,prompt:redrawPrompt(d.prompt,refs,d.mentions)};
-    if(d.promptPrefix)params.promptPrefix=redrawPrompt(d.promptPrefix,refs,d.mentions);
+    const params={...prepared.params,prompt:redrawPrompt(d.prompt,refs,d.mentions,d.imageModel)};
+    if(d.promptPrefix)params.promptPrefix=redrawPrompt(d.promptPrefix,refs,d.mentions,d.imageModel);
     submission={...prepared,params};
   }
   return {prepared,graph:taskGraph(submission)};

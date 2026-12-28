@@ -1,4 +1,6 @@
-// API-format graphs for the local Z-Image Turbo and MiniMax H3 installations.
+import { qwenImageGraph } from './qwen-image.mjs?v=imageModels2'
+
+// API-format graphs for local image and MiniMax H3 models.
 // Only create nodes here. Submission and tracking belong to the canvas.
 const node = (class_type, inputs) => ({ class_type, inputs })
 const output = (id, port = 0) => [String(id), port]
@@ -62,12 +64,25 @@ export function usesH3References({ mode, voices, videoModel }) {
   return mode === 'ref2video' || ((mode === 'txt2video' || mode === 'img2video') && voices?.length > 0)
 }
 
+const qwen21Defaults = {
+  family: 'qwen', references: 10, vae: 'qwen_image_2.1_vae_bf16.safetensors',
+  sampling: { imageSteps: '25', imageSampler: 'euler' }
+}
+
 // A choice always switches the diffusion model and its text encoder together.
 export const imageModels = [
-  { id: 'int8', label: '老版 · INT8 + FP8', short: 'INT8',
+  { id: 'int8', family: 'zimage', label: 'Z-Image Turbo · INT8', short: 'Z-Image INT8', vae: 'ae.safetensors',
     unet: 'z_image_turbo_int8_convrot.safetensors', encoder: 'qwen_3_4b_fp8_mixed.safetensors' },
-  { id: 'bf16', label: '新版 · 双 BF16', short: 'BF16',
-    unet: 'z_image_turbo_bf16.safetensors', encoder: 'qwen_3_4b.safetensors' }
+  { id: 'bf16', family: 'zimage', label: 'Z-Image Turbo · BF16', short: 'Z-Image BF16', vae: 'ae.safetensors',
+    unet: 'z_image_turbo_bf16.safetensors', encoder: 'qwen_3_4b.safetensors' },
+  { ...qwen21Defaults, id: 'qwen21', label: 'Qwen-Image 2.1 · INT8', short: 'Qwen 2.1 INT8',
+    unet: 'qwen_image_2.1_int8_convrot.safetensors', encoder: 'qwen3vl_8b_int8_convrot.safetensors' },
+  { ...qwen21Defaults, id: 'qwen21-bf16', label: 'Qwen-Image 2.1 · BF16', short: 'Qwen 2.1 BF16',
+    unet: 'qwen_image_2.1_bf16.safetensors', encoder: 'qwen3vl_8b_bf16.safetensors' },
+  { id: 'anima11', family: 'anima', label: 'Anima Aesthetic 1.1', short: 'Anima 1.1',
+    unet: 'anima-aesthetic-v1.1.safetensors', encoder: 'qwen_3_06b_base.safetensors',
+    vae: 'qwen_image_vae.safetensors',
+    sampling: { imageSteps: '30', imageCfg: '4', imageSampler: 'er_sde' } }
 ]
 // Older boards have no model key. Never accept a filename from a saved draft.
 export const imageModelFor = id => imageModels.find(m => m.id === id) ?? imageModels[0]
@@ -77,8 +92,13 @@ export const imageDefaults = Object.freeze({
   imageScheduler: 'simple', negative: ''
 })
 
+export const imageDefaultsFor = id => ({ ...imageDefaults, ...imageModelFor(id).sampling })
+export const referenceLimit = ({imageModel, sheetMode}) =>
+  sheetMode === 'scene' ? 1 : imageModelFor(imageModel).references ?? 1
+
 export function imageTuning(options = {}) {
-  const value = key => options[key] ?? imageDefaults[key]
+  const defaults = imageDefaultsFor(options.imageModel)
+  const value = key => options[key] ?? defaults[key]
   const numeric = (key, label, min, max, integer = false) => {
     const raw = value(key)
     const n = Number(raw)
@@ -95,15 +115,19 @@ export function imageTuning(options = {}) {
   return {
     steps: numeric('imageSteps', '图片采样步数', 1, 10000, true),
     cfg: numeric('imageCfg', 'CFG', 0, 100),
-    shift: numeric('imageShift', '采样偏移', 0, 100),
+    shift: imageModelFor(options.imageModel).family === 'zimage' ? numeric('imageShift', '采样偏移', 0, 100) : undefined,
     sampler_name: choice('imageSampler', '采样器'),
     scheduler: choice('imageScheduler', '调度器'),
     negative: String(value('negative')).trim()
   }
 }
 
-function imageGraph({ mode, prompt, seed, width, height, image, denoise, imageModel, tuning }) {
-  const { unet, encoder } = imageModelFor(imageModel)
+function imageGraph(options) {
+  const { mode, prompt, seed, width, height, images, denoise, imageModel, tuning } = options
+  const model = imageModelFor(imageModel)
+  if (model.family === 'qwen') return qwenImageGraph({ ...options, model })
+  const { unet, encoder, vae } = model
+  const anima = model.family === 'anima'
   const { shift, steps, cfg, sampler_name, scheduler, negative } = tuning
   const redraw = mode === 'img2img'
   if (redraw && !(denoise >= 0 && denoise <= 1)) {
@@ -111,25 +135,25 @@ function imageGraph({ mode, prompt, seed, width, height, image, denoise, imageMo
   }
   const graph = {
     10: node('UNETLoader', { unet_name: unet, weight_dtype: 'default' }),
-    11: node('CLIPLoader', { clip_name: encoder, type: 'lumina2', device: 'default' }),
-    12: node('VAELoader', { vae_name: 'ae.safetensors' }),
-    13: node('ModelSamplingAuraFlow', { model: output(10), shift, sampling: 'flow' }),
+    11: node('CLIPLoader', { clip_name: encoder, type: anima ? 'stable_diffusion' : 'lumina2', device: 'default' }),
+    12: node('VAELoader', { vae_name: vae }),
     14: node('CLIPTextEncode', { clip: output(11), text: prompt }),
-    15: negative ? node('CLIPTextEncode', { clip: output(11), text: negative })
+    15: anima || negative ? node('CLIPTextEncode', { clip: output(11), text: negative })
       : node('ConditioningZeroOut', { conditioning: output(14) }),
     16: redraw
       ? node('VAEEncode', { pixels: output(5), vae: output(12) })
-      : node('EmptySD3LatentImage', { width, height, batch_size: 1 }),
+      : node(anima ? 'EmptyLatentImage' : 'EmptySD3LatentImage', { width, height, batch_size: 1 }),
     17: node('KSampler', {
-      model: output(13), positive: output(14), negative: output(15), latent_image: output(16),
+      model: output(anima ? 10 : 13), positive: output(14), negative: output(15), latent_image: output(16),
       seed, steps, cfg, sampler_name, scheduler,
       denoise: redraw ? denoise : 1
     }),
     18: node('VAEDecode', { samples: output(17), vae: output(12) }),
     19: node('SaveImage', { images: output(18), filename_prefix: 'InfiniteStudio/Images/' + mode })
   }
+  if (!anima) graph[13] = node('ModelSamplingAuraFlow', { model: output(10), shift, sampling: 'flow' })
   if (redraw) {
-    graph[4] = node('LoadImage', { image })
+    graph[4] = node('LoadImage', { image: images[0] })
     graph[5] = scale(width, height)
   }
   return graph
@@ -407,7 +431,7 @@ export function buildJoin(paths, mode) {
 export function buildPrompt({
   mode, prompt, sound = '', seed = Math.floor(Math.random() * 2 ** 32),
   imageSteps, imageCfg, imageShift, imageSampler, imageScheduler, negative,
-  width = 832, height = 480, seconds = 5, fps, frames, guide, imageModel, videoModel, bf16Steps, detail, frameTiming, image, images = [], imageNames = [], voices = [], denoise = 0.65, quality = 'max', h3Prompt,
+  width = 832, height = 480, seconds = 5, fps, frames, guide, imageModel, sheetMode, videoModel, bf16Steps, detail, frameTiming, image, images = [], imageNames = [], voices = [], denoise = 0.65, quality = 'max', h3Prompt,
   tuneSteps, tuneAttention, tuneReference, tuneSharpen, tuneCrf
 }) {
   if (!['txt2img', 'img2img', 'txt2video', 'img2video', 'ref2video'].includes(mode)) {
@@ -418,7 +442,10 @@ export function buildPrompt({
   const paths = mode.startsWith('txt') ? [] : images.length ? images : [image]
   if (mode === 'ref2video' && paths.length > 9) throw new Error('参考生视频最多使用 9 张图片')
   if (mode === 'img2video' && paths.length > 2) throw new Error('图生视频最多使用首帧和尾帧两张图片')
-  if (mode === 'img2img' && paths.length > 1) throw new Error('图生图仅支持 1 张输入图')
+  if (mode === 'img2img') {
+    const max = referenceLimit({ imageModel, sheetMode })
+    if (paths.length > max) throw new Error('图生图仅支持 ' + max + ' 张输入图')
+  }
   const sources = Array.from(paths, path => inputPath(path))
   const names = sources.map((_, i) => label(imageNames[i]))
   const speakers = voiceInputs(mode, voices, names)
@@ -434,6 +461,6 @@ export function buildPrompt({
     ? videoGraph({ ...params, prompt: h3Prompt?.trim() || params.prompt, videoModel, detail, frameTiming,
       tuning: videoTuning({ quality, videoModel, bf16Steps, detail, tuneSteps, tuneAttention, tuneReference, tuneSharpen, tuneCrf }),
       images: sources, names, voices: speakers, sound: String(sound ?? '').trim(), seconds: Number(seconds), fps, frames, guide })
-    : imageGraph({ ...params, imageModel, image: sources[0], denoise: Number(denoise),
-      tuning: imageTuning({ imageSteps, imageCfg, imageShift, imageSampler, imageScheduler, negative }) })
+    : imageGraph({ ...params, imageModel, images: sources, denoise: Number(denoise),
+      tuning: imageTuning({ imageModel, imageSteps, imageCfg, imageShift, imageSampler, imageScheduler, negative }) })
 }

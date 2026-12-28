@@ -1,4 +1,4 @@
-import {buildPrompt} from "./recipes.mjs?v=studio20-image1";
+import {buildPrompt,imageModelFor} from "./recipes.mjs?v=imageModels2";
 import {detectSheet,sheetPrompts} from "./sheet-prompt.mjs?v=studio14";
 
 export function sheetLayout(d){
@@ -29,8 +29,10 @@ function viewPrompt(key,description){
 export function sheetGraph(options,layout){
   const {prompt,mode,denoise,sheetSource}=options;
   const p=sheetPrompts(prompt,options.promptPrefix);
+  const qwen=imageModelFor(options.imageModel).family==="qwen";
   const ref=mode==="img2img",fullBody=ref&&sheetSource==="body";
-  const g=buildPrompt({...options,mode:"txt2img",prompt:viewPrompt("front",p.front),width:768,height:1536,images:[],voices:[]});
+  const g=buildPrompt({...options,mode:qwen?mode:"txt2img",prompt:viewPrompt("front",p.front),
+    width:768,height:1536,images:qwen?options.images:[],voices:[]});
   const node=(id,class_type,inputs)=>{
     g[id]={class_type,inputs};return [String(id),0];
   };
@@ -42,13 +44,27 @@ export function sheetGraph(options,layout){
     const mask=node(id,"SolidMask",{width,height,value:1});
     return node(id+1,"FeatherMask",{mask,left:lr,right:lr,top,bottom});
   };
+  const body=["18",0];
   const sample=(base,text,latent_image,amount)=>{
-    const positive=node(base+14,"CLIPTextEncode",{clip:["11",0],text});
-    const negative=g[15].class_type==="CLIPTextEncode"?["15",0]:node(base+15,"ConditioningZeroOut",{conditioning:positive});
+    let positive,negative;
+    if(qwen){
+      // The front combines all supplied references. Use the resulting character
+      // as the single visual reference for each remaining view.
+      const {clip,negative_prompt,resolution}=g[14].inputs;
+      positive=node(base+14,"TextEncodeQwenImage21",{clip,negative_prompt,resolution,
+        prompt:"保持参考图中人物的身份、服饰和画风一致。"+text.replace(/<image\d+>/g,"<image1>"),
+        vae:["12",0],"images.image_1":body});
+      negative=[positive[0],1];
+    }else{
+      positive=node(base+14,"CLIPTextEncode",{clip:["11",0],text});
+      negative=g[15].class_type==="CLIPTextEncode"?["15",0]:node(base+15,"ConditioningZeroOut",{conditioning:positive});
+    }
     const samples=node(base+17,"KSampler",{...g[17].inputs,positive,negative,latent_image,denoise:amount});
     return node(base+18,"VAEDecode",{vae:["12",0],samples});
   };
   const panel=(id,destination,image,x)=>{
+    // The Qwen VAE decodes RGBA but ColorToMask compares three RGB channels.
+    if(qwen)image=node(id-1,"SplitImageWithAlpha",{image});
     // Keep the white paper continuous between otherwise independent renders.
     const shape=node(id,"ColorToMask",{images:image,red:255,green:255,blue:255,threshold:60,invert:true,per_batch:1});
     const mask=node(id+1,"GrowMaskWithBlur",{mask:shape,expand:0,incremental_expandrate:0,tapered_corners:true,
@@ -58,7 +74,7 @@ export function sheetGraph(options,layout){
   const blank=["16",0];
   const side=sample(100,viewPrompt("side",p.side),blank,1);
   const back=sample(200,viewPrompt("back",p.back),blank,1);
-  if(ref){
+  if(ref&&!qwen){
     // Reuse the normal input-path and strength checks, including [output].
     const base=buildPrompt({...options,width:768,height:1536,voices:[]});
     g[4]=base[4];
@@ -68,19 +84,25 @@ export function sheetGraph(options,layout){
       Object.assign(g[17].inputs,{latent_image:encoded,denoise});
     }
   }
-  const body=["18",0];
-  const head=node(300,"ImageCrop",{image:body,x:184,y:0,width:400,height:480});
-  let guide=scale(301,head,960,1152);
-  if(ref&&!fullBody){
-    // The reference is a portrait. Limit its influence to the face instead
-    // of enlarging its framing across the entire full-length shot.
-    const face=scale(302,["4",0],512,576,"center");
-    guide=composite(306,guide,face,224,130,feather(303,512,576,115,100,115));
+  let front=body,detail;
+  if(qwen){
+    // A fresh close-up can change the framing and cannot be pasted over the face.
+    const latent=node(316,"EmptyLatentImage",{width:960,height:1152,batch_size:1});
+    detail=sample(300,p.portrait,latent,1);
+  }else{
+    const head=node(300,"ImageCrop",{image:body,x:184,y:0,width:400,height:480});
+    let guide=scale(301,head,960,1152);
+    if(ref&&!fullBody){
+      // The reference is a portrait. Limit its influence to the face instead
+      // of enlarging its framing across the entire full-length shot.
+      const face=scale(302,["4",0],512,576,"center");
+      guide=composite(306,guide,face,224,130,feather(303,512,576,115,100,115));
+    }
+    const latent=node(316,"VAEEncode",{pixels:guide,vae:["12",0]});
+    detail=sample(300,p.portrait,latent,ref&&!fullBody?denoise:0.34);
+    // Both visible front faces are sampled from the exact same decoded pixels.
+    front=composite(323,body,scale(320,detail,400,480),184,0,feather(321,400,480,40,0,80));
   }
-  const latent=node(316,"VAEEncode",{pixels:guide,vae:["12",0]});
-  const detail=sample(300,p.portrait,latent,ref&&!fullBody?denoise:0.34);
-  // Both visible front faces are sampled from the exact same decoded pixels.
-  const front=composite(323,body,scale(320,detail,400,480),184,0,feather(321,400,480,40,0,80));
   const portrait=scale(324,detail,1280,1536);
   let page=node(400,"EmptyImage",{width:3840,height:1600,batch_size:1,color:16777215});
   for(const [i,view] of [portrait,front,side,back].entries())

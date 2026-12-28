@@ -1,5 +1,6 @@
 import {castPairs} from "./cast.mjs?v=studio18-cast1";
-import {bindPrompt,pictureName} from "./mentions.mjs?v=studio5";
+import {bindPrompt,pictureName} from "./mentions.mjs?v=refErrors1";
+import {referenceLimit} from "./recipes.mjs?v=imageModels2";
 // Connections are ordered inputs. Keep historical result.parent relationships separate.
 export const limits={txt2img:0,img2img:1,txt2video:0,img2video:2,ref2video:9};
 const isPicture=o=>o.kind==="image"||o.kind==="slot";
@@ -77,8 +78,10 @@ export function canConnect(node,from,items,actorId){
     return voiceTargetError(node,list,from.id,actorId??singleActor(list));
   }
   const count=pictures(node,items).length;
-  if(count>=9)return "H3 最多支持 9 张参考图";
-  if(count && node.draft.mode.endsWith("img"))return "图生图只接收一张图，请先移除原图或切换到参考图生视频";
+  if(node.draft.mode.endsWith("img")){
+    const max=referenceLimit(node.draft);
+    if(count>=max)return max===1?"当前图生图只接收一张图，请先移除原图":"Qwen 最多支持 "+max+" 张参考图";
+  }else if(count>=9)return "H3 最多支持 9 张参考图";
   return "";
 }
 export function connect(node,from,items,actorId){
@@ -93,7 +96,7 @@ export function connect(node,from,items,actorId){
   if(from.kind==="prefix")return;
   if(node.draft.mode==="txt2img")node.draft.mode="img2img";
   if(["txt2video","img2video"].includes(node.draft.mode))node.voiceTargets={};
-  if(node.draft.mode==="txt2video"||pictures(node,items).length>2)node.draft.mode="ref2video";
+  if(node.draft.mode==="txt2video"||(node.draft.mode==="img2video"&&pictures(node,items).length>2))node.draft.mode="ref2video";
 }
 export function newFlow(mode,label=""){
   return {id:crypto.randomUUID(),kind:"flow",name:label,inputs:[],voiceTargets:{},w:424,h:238,x:0,y:0,
@@ -126,7 +129,7 @@ export function resolveInputs(node,items){
   const linked=inputs(node,items);
   if(linked.length!==node.inputs.length)throw new Error("有输入已移除，请重新连接");
   const list=linked.filter(o=>o.kind!=="note");
-  const refs=list.filter(isPicture),audio=list.filter(isVoice),limit=limits[params.mode];
+  const refs=list.filter(isPicture),audio=list.filter(isVoice),limit=params.mode==="img2img"?referenceLimit(params):limits[params.mode];
   if(audio.length&&["txt2video","img2video"].includes(params.mode)){
     if(audio.length>1)throw new Error(narratorLimitError);
     if(!audio[0].path)throw new Error("找不到录音文件，请重新导入录音");

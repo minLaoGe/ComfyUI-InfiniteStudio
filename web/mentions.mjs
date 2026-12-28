@@ -1,3 +1,5 @@
+import {imageModelFor} from "./recipes.mjs?v=imageModels2";
+
 // Visible aliases follow a card ID. Only the final graph uses positional H3 tags.
 export const pictureName=o=>String(o.name||o.path?.split("/").pop()?.replace(/\.[^./]+$/,"")||"图片")
   .replace(/[@＠<>\r\n]+/g," ").replace(/\s+/g," ").trim()||"图片";
@@ -42,6 +44,25 @@ export function mentionRanges(source,refs,bindings=[]){
   }
   return ranges;
 }
+// An unknown @ has no reliable end delimiter in prose. Mark the nearby text
+// for editing, but never turn that guess into an atomic chip or a binding.
+export function referenceIssues(text,refs,bindings=[],ranges=mentionRanges(text,refs,bindings)){
+  const issues=[];
+  for(const t of ranges){
+    if(t.ref?.path)continue;
+    let end=t.end;
+    if(!t.name){
+      const word=text.slice(t.start+1).match(/^[\p{L}\p{N}_.·-]{1,24}/u)?.[0]||"";
+      const label=word.match(/^(.+?)的/u)?.[1]||word;
+      end=t.start+1+label.length;
+    }
+    const line=text.slice(0,t.start).split("\n").length;
+    const token=text.slice(t.start,end);
+    const reason=!t.name?"未匹配参考图":!t.id?"有多张同名图片":!t.ref?"参考图已断开":"尚未添加图片";
+    issues.push({start:t.start,end,line,token,reason,message:"第 "+line+" 行 · "+token+" "+reason});
+  }
+  return issues;
+}
 // A redraw has one source. Replacing it must update other references to
 // the old source in the same draft, without touching ordinary names or emails.
 export function redrawMention(source,refs,bindings,image,{start,end:stop}){
@@ -56,12 +77,19 @@ export function redrawMention(source,refs,bindings,image,{start,end:stop}){
   return {text:left+token+right,caret:left.length+token.length,label};
 }
 
-export function redrawPrompt(text,refs,bindings){
+export function redrawPrompt(text,refs,bindings,imageModel){
+  const qwen=imageModelFor(imageModel).family==="qwen";
+  const ranges=mentionRanges(text,refs,bindings);
+  if(qwen){
+    const [issue]=referenceIssues(text,refs,bindings,ranges);
+    if(issue)throw new Error(issue.message+"，请从 @ 列表中重新选图");
+  }
   let plain=text;
-  for(const t of mentionRanges(text,refs,bindings).reverse()){
+  for(const t of ranges.reverse()){
     if(!t.id)continue;
     if(!t.ref)throw new Error("@"+t.name+" 对应的底图已断开，请点击标签重新选图");
-    plain=plain.slice(0,t.start)+pictureName(t.ref)+plain.slice(t.end);
+    const name=qwen?"<image"+(t.index+1)+">":pictureName(t.ref);
+    plain=plain.slice(0,t.start)+name+plain.slice(t.end);
   }
   return plain;
 }
@@ -72,10 +100,10 @@ export function bindPrompt(text,refs,bindings=[]){
   const used=new Set();
   const source=text.replace(/\{\{\s*ref\s*(\d+)\s*\}\}/gi,(_,n)=>"<Picture "+Number(n)+">");
   let result="",cursor=0;
-  for(const {name,id,index,start,end} of mentionRanges(source,refs,bindings)){
-    if(!name)throw new Error("未找到 @ 后的参考图，请输入 @ 后从列表选图");
-    if(!id)throw new Error("有多张同名图片，请重新选择 @"+name);
-    if(index<0)throw new Error("@"+name+" 对应的图片已断开，请重新连接或选择");
+  const ranges=mentionRanges(source,refs,bindings);
+  const [issue]=referenceIssues(source,refs,bindings,ranges);
+  if(issue)throw new Error(issue.message+"，请从 @ 列表中重新选图");
+  for(const {id,index,start,end} of ranges){
     used.add(id);
     result+=source.slice(cursor,start)+"<Subject "+(index+1)+">";
     cursor=end;
@@ -83,7 +111,7 @@ export function bindPrompt(text,refs,bindings=[]){
   return {text:result+source.slice(cursor),used};
 }
 
-export function installMentions({root,prompt,choices,mode,select,thumbnail}){
+export function installMentions({root,prompt,choices,mode,select,thumbnail,multiImage=()=>false}){
   const menu=root.querySelector("#mentionMenu");
   let span=null,visible=[],index=0;
   function hide(){
@@ -109,9 +137,10 @@ export function installMentions({root,prompt,choices,mode,select,thumbnail}){
     span={start,end};index=0;
     menu.replaceChildren();
     const heading=document.createElement("small");
-    const redraw=mode().endsWith("img"),hasBase=options.some(item=>item.n);
+    const multi=mode().endsWith("img")&&multiImage();
+    const redraw=mode().endsWith("img")&&!multi,hasBase=options.some(item=>item.n);
     heading.textContent=!options.length?"先把图片拖入画布":!visible.length?"没有匹配的图片，试试输入图名":
-      redraw?(hasBase?"图生图仅用一张底图，换图会同步更新本节点的 @ 引用":"选择图生图底图 · 回车确认"):
+      multi?"选择 Qwen 参考图 · 最多连接 10 张，回车确认":redraw?(hasBase?"图生图仅用一张底图，换图会同步更新本节点的 @ 引用":"选择图生图底图 · 回车确认"):
       mode()==="ref2video"?"选择参考图 · ↑ ↓ 移动，回车确认":"选择后使用「参考图生视频」";
     menu.append(heading);
     visible.forEach(({o,n},i)=>{

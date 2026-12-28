@@ -1,7 +1,7 @@
-import {partLimit,buildPrompt,buildJoin,usesH3References,imageModelFor,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=studio20-image1";
-import {sceneViewsGraph} from "./scene-views.mjs?v=studio20-image1";
+import {partLimit,buildPrompt,buildJoin,usesH3References,imageModelFor,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=imageModels2";
+import {sceneViewsGraph} from "./scene-views.mjs?v=imageModels2";
 import {mixBgm} from "./bgm.mjs?v=studio9";
-import {sheetLayout,sheetGraph} from "./sheet.mjs?v=studio20-image1";
+import {sheetLayout,sheetGraph} from "./sheet.mjs?v=imageModels2";
 
 export const isSceneViews=d=>d?.mode==="img2img"&&d.sheetMode==="scene";
 
