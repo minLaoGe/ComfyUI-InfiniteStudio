@@ -10,13 +10,13 @@ function add(id, mode, params) {
     prompt:'Local compatibility check', ...params}
   probes.set(id, () => taskGraph(prepareJob(draft)))
 }
-for (const {id} of imageModels) {
+for (const {id,family} of imageModels) {
   add('image-'+id,'txt2img',{imageModel:id})
   add('redraw-'+id,'img2img',{imageModel:id,images:['sample.png']})
   add('sheet-'+id,'img2img',{imageModel:id,images:['sample.png'],sheetMode:'on'})
   const scene = {imageModel:id, images:['sample.png'], sheetMode:'scene'}
   add('scene-'+id,'img2img',scene)
-  add('scene-crop-'+id,'img2img',{...scene, viewCrop:'sides', viewBlur:'2'})
+  if (family !== 'qwen') add('scene-crop-'+id,'img2img',{...scene, viewCrop:'sides', viewBlur:'2'})
 }
 for (const {id} of videoModels) {
   add('video-'+id,'txt2video',{videoModel:id})
@@ -64,7 +64,8 @@ async function run() {
       if (!info[type]) {issues.add('缺少节点 '+type);continue}
       for (const [field, spec] of Object.entries(info[type].input?.required ?? {})) {
         const value=inputs[field]
-        if (value===undefined && !Object.keys(inputs).some(k=>k.startsWith(field+'.'))) {
+        const emptyGroup=spec[0]==='COMFY_AUTOGROW_V3' && spec[1]?.template?.min===0
+        if (value===undefined && !emptyGroup && !Object.keys(inputs).some(k=>k.startsWith(field+'.'))) {
           issues.add('缺少必填输入 '+type+'.'+field)
         }
         if (['type','sampler_name','scheduler'].includes(field)) {

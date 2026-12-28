@@ -68,15 +68,15 @@ git clone https://github.com/minLaoGe/ComfyUI-InfiniteStudio.git
 
 ## 功能和依赖
 
-画布本身可用于排版、节点备注、连线和多画布保存。内置生成配方针对 **Z-Image Turbo 与 MiniMax H3**。仓库包含插件代码、文档、示例成片和测试。模型与第三方节点需要自行准备，可按需选择。
+画布本身可用于排版、节点备注、连线和多画布保存。内置生图配方支持 **Z-Image Turbo、Qwen-Image 2.1 和 Anima Aesthetic 1.1**，视频使用 **MiniMax H3**。模型与第三方节点需要自行准备，可按需选择。
 
 | 功能 | 需要准备 |
 | --- | --- |
 | 拖线、公共前缀、@ 引用、整理、画布存档 | 带 `comfy_api.latest`、视频 API、用户数据接口的近期 ComfyUI。浏览器建议用新版 Chrome 或 Edge |
 | 素材库 | ComfyUI Assets 接口。若当前版本默认关闭，可检查启动参数 `--enable-assets`。本地文件也能直接拖入 |
-| 文生图、图生图 | Z-Image Turbo、匹配的 Qwen 编码器、AE 和 `lumina2` 支持 |
-| 角色四视角 | 图片配方及 [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) 的 `ColorToMask`、`GrowMaskWithBlur` |
-| 场景四视图 | 单张场景底图、图生图配方、`ImageStitch` 和 `ConditioningAverage`。可选的侧裁和模糊分别依赖 `ImageCrop` 和 `ImageBlur` |
+| 文生图、图生图 | 任选下表一组模型文件。Z-Image 需要 `lumina2` 支持，Qwen 需要 `TextEncodeQwenImage21` 和 `QwenImage21Cache`，Anima 需要支持该架构的 ComfyUI |
+| 角色四视角 | 图片配方及 [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) 的 `ColorToMask`、`GrowMaskWithBlur`。Qwen 另需 `SplitImageWithAlpha` |
+| 场景四视图 | 单张场景底图、图生图配方和 `ImageStitch`。Z-Image 和 Anima 另需 `ConditioningAverage`，可选的侧裁和模糊分别依赖 `ImageCrop` 和 `ImageBlur` |
 | 文生视频、首尾帧、多参考图、H3 原声 | 支持 MiniMax H3 的 ComfyUI、匹配的主模型与编码器、视频和音频 VAE，以及 KJNodes 的取帧、锐化等节点 |
 | H3 融合 INT8 | 额外需要 `H3SLAAttention`、`MiniMaxChunkFeedForward` 和匹配的计算后端。Ref2VA BF16 分支不使用 SLA |
 | 30 / 48 / 60 fps | H3 基于 24 fps 生成，按需使用 `FrameInterpolationModelLoader`、`FrameInterpolate` 和 `rife_v4.26.safetensors` 补帧，再精确取帧 |
@@ -85,6 +85,18 @@ git clone https://github.com/minLaoGe/ComfyUI-InfiniteStudio.git
 角色四视角默认将面部特写、正面、侧面和背面拼为 3840×1600。侧面与背面独立采样，服饰等细节可能有差异。8K 选项是两倍放大。其他版式如 16:9 带道具细节条需自定义工作流。
 
 角色音色库可复用用户自己的录音。独立 Qwen 语音后端不随仓库发布，未检测到对应节点时隐藏该入口。H3 原声音轨不依赖它。请只使用有权使用的肖像、声音和素材。
+
+### 生图模型文件
+
+在 `ComfyUI/models/` 下按列存放文件。在「文生图」或「图生图」的提示词上方用下拉框[切换图片模型](使用说明.md#切换图片模型)。Qwen 使用标准版，默认无需提示词扩写模型。
+
+| 生图模型 | `diffusion_models/` | `text_encoders/` | `vae/` |
+| --- | --- | --- | --- |
+| Z-Image Turbo · INT8 | `z_image_turbo_int8_convrot.safetensors` | `qwen_3_4b_fp8_mixed.safetensors` | `ae.safetensors` |
+| Z-Image Turbo · BF16 | `z_image_turbo_bf16.safetensors` | `qwen_3_4b.safetensors` | `ae.safetensors` |
+| Qwen-Image 2.1 · INT8 | `qwen_image_2.1_int8_convrot.safetensors` | `qwen3vl_8b_int8_convrot.safetensors` | `qwen_image_2.1_vae_bf16.safetensors` |
+| Qwen-Image 2.1 · BF16 | `qwen_image_2.1_bf16.safetensors` | `qwen3vl_8b_bf16.safetensors` | `qwen_image_2.1_vae_bf16.safetensors` |
+| Anima Aesthetic 1.1 | `anima-aesthetic-v1.1.safetensors` | `qwen_3_06b_base.safetensors` | `qwen_image_vae.safetensors` |
 
 ## 适配自己的 ComfyUI
 
@@ -100,8 +112,8 @@ node tools/check.mjs http://127.0.0.1:8188 image-bf16 sheet-bf16 scene-bf16 ref6
 
 | 检查项前缀 | 内容 | 可选后缀 |
 | --- | --- | --- |
-| `image-` / `redraw-` / `sheet-` | 文生图、图生图、四视角 | `int8`、`bf16` |
-| `scene-` / `scene-crop-` | 场景四视图、附加侧裁和模糊的场景四视图 | `int8`、`bf16` |
+| `image-` / `redraw-` / `sheet-` / `scene-` | 文生图、图生图、角色四视角、场景四视图 | `int8`、`bf16`、`qwen21`、`qwen21-bf16`、`anima11` |
+| `scene-crop-` | 附加侧裁和模糊的场景四视图 | `int8`、`bf16`、`anima11` |
 | `video-` / `frames-` | 文生视频、首尾帧 | `int8`、`pruned_bf16`、`bf16` |
 | `ref60-` / `long-` | 60 fps 多参考图、分段续接 | 同上 |
 | `join` | 视频合一 | 不加后缀 |

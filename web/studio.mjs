@@ -1,23 +1,23 @@
 import {upgradeNotes} from "./note-upgrade.mjs?v=memo2";
-import {installMemos,cardOnly} from "./node-memos.mjs?v=tags2";
+import {installMemos,cardOnly} from "./node-memos.mjs?v=memoCopy1";
 import {setupMode,drawSource} from "./fast-mode.mjs";
 import {createHistory} from "./fast-history.mjs";
 import {installResourceNav} from "./resource-nav.mjs?v=tags2";
 import {installTagEditor} from "./image-tags.mjs?v=tags2";
-import {candidates,submitBatch} from "./batch-queue.mjs?v=batchTags2";
+import {candidates,submitBatch} from "./batch-queue.mjs?v=refErrors1";
 import { adaptModels } from "./models.mjs";
 import {teahouseExample} from "./examples.mjs?v=0.2.0";
-import {imageMarkup,setupImagePanel} from "./image-settings.mjs?v=studio20-image1";
+import {imageMarkup,setupImagePanel} from "./image-settings.mjs?v=imageModels2";
 import {openCast,castPairs,role} from "./cast.mjs?v=studio18-cast1";
 import {boardCleaner} from "./clear-board.mjs?v=2";
 import {isJoin,sequence,videoSource,newJoin,selectedClips,joinError,joinJob,renderJoin} from "./join.mjs?v=studio16-edit1";
 import {renderSpeech,editSpeech} from "./speech-ui.mjs?v=1";
-import {rates,maxSeconds,durationLabel,timing,jobTitle,prepareJob,taskGraph,isSceneViews} from "./timing.mjs?v=studio20-image1";
-import {imageModels,imageModelFor,videoModels,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=studio20-image1";
-import {sheetLayout} from "./sheet.mjs?v=studio20-image1";
-import { limits,sourceOK,refName,inputs,pictures,inputGroup,composePrompt,canConnect,connect,newFlow,sharedExample,resolveInputs,arrangeGraph,voiceFor,pruneVoices,setVoiceTarget } from "./flow.mjs?v=memo2";
-import {aliasFor,pictureName,oldTags,conflictFor,installMentions,mentionRanges,redrawMention,redrawPrompt} from "./mentions.mjs?v=studio7";
-import {paintText,installEditor} from "./inline.mjs?v=studio9";
+import {rates,maxSeconds,durationLabel,timing,jobTitle,prepareJob,taskGraph,isSceneViews} from "./timing.mjs?v=imageModels2";
+import {imageModels,imageModelFor,imageDefaultsFor,referenceLimit,videoModels,videoModelFor,originalSteps,videoTuning} from "./recipes.mjs?v=imageModels2";
+import {sheetLayout} from "./sheet.mjs?v=imageModels2";
+import { limits,sourceOK,refName,inputs,pictures,inputGroup,composePrompt,canConnect,connect,newFlow,sharedExample,resolveInputs,arrangeGraph,voiceFor,pruneVoices,setVoiceTarget } from "./flow.mjs?v=refErrors1";
+import {aliasFor,pictureName,oldTags,conflictFor,installMentions,mentionRanges,referenceIssues,redrawMention,redrawPrompt} from "./mentions.mjs?v=refErrors1";
+import {paintText,installEditor} from "./inline.mjs?v=refErrors1";
 import {openSound,prepareSound} from "./sound.mjs?v=studio18-cast1";
 import {organizeCanvas} from "./layout.mjs?v=studio5";
 import {queuePanel,sortQueue} from "./queue.mjs?v=fast1";
@@ -98,7 +98,7 @@ export async function createStudio(app,api) {
   const action=id=>$('[data-do="'+id+'"]');
   const css=document.createElement("link");
   css.rel="stylesheet";
-  css.href=new URL("./studio.css?v=tags2",import.meta.url).href;
+  css.href=new URL("./studio.css?v=refErrors1",import.meta.url).href;
   const loaded=new Promise((ok,fail)=>{css.onload=ok;css.onerror=()=>fail(new Error("无法加载画布样式"))});
   root.append(css);
   const panel=document.createElement("dialog");
@@ -132,14 +132,14 @@ export async function createStudio(app,api) {
   '<div id="zoom" class="float">'+btn("minus","minus","缩小")+btn("actual","","原始比例","100%")+btn("plus","plus","放大")+'<i></i>'+btn("fit","fit","适应画布  F")+btn("map","tidy","迷你地图")+btn("fastMode","bolt","高性能模式","<span>高性能</span>")+'</div>'+
   '<canvas id="map" class="float" width="400" height="250" aria-label="迷你地图，点击定位" hidden></canvas>'+
   '<div id="dock"><div id="context" class="float" hidden></div>'+
-  '<div id="composer" class="float"><div id="resizePrompt" title="上下拖动，调整提示词框高度"></div><div id="refList" hidden></div><div class="composeTop"><span id="model">Z-Image Turbo</span>'+
-  '<select id="imageModel" aria-label="选择 Z-Image Turbo 图片模型">'+
+  '<div id="composer" class="float"><div id="resizePrompt" title="上下拖动，调整提示词框高度"></div><div id="refList" hidden></div><div class="composeTop"><span id="model">生图模型</span>'+
+  '<select id="imageModel" aria-label="选择生图模型">'+
   imageModels.map(m=>'<option value="'+m.id+'">'+m.label+'</option>').join("")+'</select>'+
   '<select id="videoModel" aria-label="选择 MiniMax H3 视频模型" hidden>'+
   videoModels.map(m=>'<option value="'+m.id+'">'+m.label+'</option>').join("")+'</select><small id="jobs"></small><span class="fill"></span>'+
   btn("mention","","插入人物或场景参考","@ 参考图")+btn("audioPanel","","录入角色音色或添加背景音乐","音色 / BGM")+btn("expandPrompt","expand","展开提示词框","展开")+btn("options","sliders","生成设置")+'</div>'+
   '<div id="prompt" role="textbox" contenteditable="true" tabindex="0" spellcheck="false" aria-multiline="true" aria-label="提示词" aria-autocomplete="list" aria-controls="mentionMenu"></div>'+
-  '<small id="refHint" hidden></small>'+
+  '<small id="refHint" role="status" aria-live="polite" hidden></small>'+
   '<div class="row"><select id="mode" aria-label="生成方式">'+Object.entries(modes).filter(([k])=>k!=="join").map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("")+'</select>'+
   '<select id="size" aria-label="画面尺寸">'+["832×480","480×832","768×768","1152×640","640×1152","1280×720","720×1280","1344×768","768×1344","1024×1024"].map(x=>'<option>'+x+'</option>').join("")+'</select>'+
   '<select id="sheetMode" aria-label="画面布局" title="自动识别特写与正侧背三视图，也可手动指定"><option value="auto">自动布局</option><option value="on">角色四视角</option><option value="scene">场景四视图</option><option value="off">普通单图</option></select>'+
@@ -323,7 +323,7 @@ export async function createStudio(app,api) {
     to.push(speed.active?changes.snapshot(board.items,to.at(-1)??from.at(-1)):JSON.stringify(board.items));
     board.items=changes.restore(from.pop());selected.clear();sync();save();if(pending().length)poll();
   }
-  const memos=installMemos({root,world,main,board:()=>board,save,remember,icon,action,notify});
+  const memos=installMemos({root,world,main,board:()=>board,save,remember,icon,action,notify,copyButton});
   const center=()=>({x:(main.clientWidth+60)/2,y:(main.clientHeight-160)/2});
   const local=e=>({x:e.clientX-main.getBoundingClientRect().left,y:e.clientY-main.getBoundingClientRect().top});
   function point(p){
@@ -501,13 +501,38 @@ export async function createStudio(app,api) {
   }
   function referenceHint(){
     const hint=$("#refHint"),refs=editorRefs();
-    const tags=oldTags(prompt.value),problem=conflictFor(prompt.value,refs);
-    prompt.refresh();
-    const lost=mentionRanges(prompt.value,refs,bindings).find(t=>t.id&&!t.ref);
-    hint.hidden=!supportsRefs(mode.value)||(!lost&&(!tags.length||mode.value!=="ref2video"));
-    hint.textContent=lost?"@"+lost.name+" 已断开，点标签可重新选图":
-      (problem||("含 "+tags.length+" 个旧参考编号"))+" · 点击提示词中的 {{Ref 数字}} 可重新选图";
+    const issues=prompt.refresh();
+    if(!issues)return; // An IME composition is still in progress.
+    const f=focusFlow();
+    const prefix=f?composePrompt(inputs(f,board.items),"").promptPrefix:"";
+    const prefixIssues=prefix?referenceIssues(prefix,refs,bindings):[];
+    const count=issues.length+prefixIssues.length;
+    const issue=issues[0]||prefixIssues[0];
+    const problem=mode.value==="ref2video"&&conflictFor(prompt.value,refs);
+    const tags=mode.value==="ref2video"?oldTags(prompt.value):[];
+    hint.hidden=!issue&&!problem&&!tags.length;
+    hint.classList.toggle("invalid",!!issue||!!problem);
+    prompt.setAttribute("aria-invalid",String(!!issues.length||!!problem));
+    if(issue){
+      const message=(count>1?count+" 处引用异常 · ":"")+(issues.length?"":"前缀 · ")+issue.message;
+      hint.textContent=message;
+      if(issues.length){
+        const locate=document.createElement("button");
+        locate.type="button";locate.textContent="定位";
+        locate.onclick=()=>{
+          prompt.focus({preventScroll:true});
+          prompt.setSelectionRange(issue.start,issue.end,true);
+          const tag=prompt.querySelector('[data-start="'+issue.start+'"]');
+          tag?.scrollIntoView({block:"nearest",inline:"nearest"});
+        };
+        hint.append(locate);
+      }
+    }else{
+      hint.textContent=hint.hidden?"":(problem||("含 "+tags.length+" 个旧参考编号"))+" · 点击提示词中的 {{Ref 数字}} 可重新选图";
+    }
   }
+  const chosenImageModel=()=>imageModelFor($("#imageModel").value);
+  const multiImage=()=>referenceLimit({imageModel:$("#imageModel").value,sheetMode:$("#sheetMode").value})>1;
   function updateSheet(){
     const img=mode.value==="img2img";
     const layout=sheetLayout({mode:mode.value,sheetMode:$("#sheetMode").value,sheetSize:$("#sheetSize").value,
@@ -515,13 +540,14 @@ export async function createStudio(app,api) {
     $("#sheetMode").hidden=mode.value.endsWith("video");
     const scene=img&&$("#sheetMode").value==="scene";
     $("#size").hidden=!!layout||scene;
-    $("#mix").hidden=!img||scene;
-    imagePanel.update(focusFlow()?.name,!!layout);
+    const qwen=chosenImageModel().family==="qwen";
+    $("#mix").hidden=!img||scene||qwen;
+    imagePanel.update(focusFlow()?.name,!!layout,editorRefs().length);
     $("#sheetSize").hidden=!layout;
     $("#sheetNote").hidden=!layout&&!scene;
-    $("#sheetSource").hidden=!layout||!img;
+    $("#sheetSource").hidden=!layout||!img||qwen;
     $("#sheetNote").textContent=scene?"场景四视图 · 1536×864 · 左上原图，右上右侧，右下背面，左下左侧":layout?"四视角 · 特写 / 正面 / 侧面 / 背面 · "+layout.width+"×"+layout.height+
-      (layout.upscale?"（2 倍放大）":"")+(img?" · 侧背按描述生成，请写清发型和服装":""):"";
+      (layout.upscale?"（2 倍放大）":"")+(qwen?" · 侧背和特写参考正面图生成":img?" · 侧背按描述生成，请写清发型和服装":""):"";
   }
   const tuningFields=["tuneSteps","tuneAttention","tuneReference","tuneSharpen","tuneCrf"];
   const tuningValues=()=>Object.fromEntries(["videoModel","bf16Steps","quality","detail",...tuningFields].map(k=>[k,$("#"+k).value]));
@@ -570,18 +596,18 @@ export async function createStudio(app,api) {
     const videoSelect=$("#videoModel"),h3=videoModelFor(videoSelect.value),original=!!h3.ref2va;
     videoSelect.hidden=!video;
     videoSelect.title="MiniMax H3 · "+h3.label+(original?" · "+$("#bf16Steps").value+" 步":"")+"\n"+h3.unet+"\n"+h3.encoder;
-    $("#model").textContent=video?"MiniMax H3 · "+videoLabel():"Z-Image Turbo";
+    $("#model").textContent=video?"MiniMax H3 · "+videoLabel():"生图模型";
     const imageSelect=$("#imageModel"),model=imageModelFor(imageSelect.value);
     imageSelect.hidden=video;
-    imageSelect.title="Z-Image Turbo · "+model.label+"\n"+model.unet+"\n"+model.encoder;
+    imageSelect.title=model.label+"\n"+model.unet+"\n"+model.encoder+"\n"+model.vae;
     updateTuning(video,original);
     $("#qualityBox").hidden=!video||original;
     $("#bf16Box").hidden=!video||!original;
     $("#trackBox").hidden=$("#detailBox").hidden=!video;
     $("#audio").hidden=$("#timing").hidden=action("audioPanel").hidden=!video;
     const pick=action("mention");
-    pick.textContent=video?"@ 参考图":"@ 底图";
-    pick.title=video?"插入人物或场景参考":"为图生图选择一张底图";
+    pick.textContent=video||multiImage()?"@ 参考图":"@ 底图";
+    pick.title=video?"插入人物或场景参考":multiImage()?"选择参考图，最多 10 张":"为图生图选择一张底图";
     pick.setAttribute("aria-label",pick.title);
     showSoundStatus();
     $("#mix span").textContent=$("#strength").value+"%";
@@ -589,7 +615,7 @@ export async function createStudio(app,api) {
     $("#details").textContent=video?durationLabel(frames,fps)+" · "+fps+" fps"+(fps>24?" · 按需补帧":"")+" · "+frames+" 帧 · "+
       tuningInfo({...tuningValues(),mode:mode.value},currentTiming.parts.length>1):model.short+" · "+$("#imageSteps").value+" 步 · "+$("#imageSampler").value+" / "+$("#imageScheduler").value+" · CFG "+$("#imageCfg").value;
     timingNote(video);updateSheet();referenceHint();
-    prompt.placeholder=mode.value==="txt2img"?"描述想生成的画面…":video?"输入 @ 选择人物或场景，再描述动作和镜头…":"输入 @ 选择底图，描述重绘后的画面…";
+    prompt.placeholder=mode.value==="txt2img"?"描述想生成的画面…":video?"输入 @ 选择人物或场景，再描述动作和镜头…":multiImage()?"输入 @ 选择参考图，描述要保留和修改的内容…":"输入 @ 选择底图，描述重绘后的画面…";
   }
   const fields=["mode","imageModel","videoModel","bf16Steps","detail","videoTrack","size","sheetMode","sheetSize","sheetSource","seconds","fps","quality","seed","strength","prompt","sound",...tuningFields];
   const imagePanel=setupImagePanel({$,api,saveDraft,remember,editing:()=>!!focusFlow()});
@@ -613,9 +639,17 @@ export async function createStudio(app,api) {
     music=d.bgm?{...d.bgm}:null;
     reusedPrefix=d.promptPrefix||"";
     const defaults={mode:"txt2img",size:d.mode?.endsWith("video")?"1152×640":"832×480",sheetMode:"auto",sheetSize:"auto",sheetSource:"face",seconds:"5",strength:"65",quality:"max"};
+    // Imported drafts may have a valid custom size outside the built-in presets.
+    const sizes=$("#size");
+    sizes.querySelector("[data-custom]")?.remove();
+    if(/^\d{2,5}×\d{2,5}$/.test(d.size)&&!Array.from(sizes.options).some(opt=>opt.value===d.size)){
+      const option=new Option(d.size,d.size);
+      option.dataset.custom="";
+      sizes.add(option);
+    }
     for(const key of fields)$("#"+key).value=d[key]??defaults[key]??"";
-    imagePanel.fill(d);
     $("#imageModel").value=imageModelFor(d.imageModel).id;
+    imagePanel.fill(d);
     $("#videoModel").value=videoModelFor(d.videoModel).id;
     $("#bf16Steps").value=String(originalSteps(d.bf16Steps));
     $("#videoTrack").value=d.videoTrack==="silent"?"silent":"normal";
@@ -630,6 +664,10 @@ export async function createStudio(app,api) {
   function saveDraft(e){
     const editor=focusFlow();
     const target=e?.target;
+    if(target===$("#imageModel")){
+      if(editor){remember();action("undo").disabled=false}
+      imagePanel.changeModel();
+    }
     if(target===$("#strength"))$("#redrawPct").value=target.value;
     if(mode.value!=="img2img"&&$("#sheetMode").value==="scene")$("#sheetMode").value="off";
     if(target===$("#quality")){
@@ -670,12 +708,15 @@ export async function createStudio(app,api) {
     const redraw=mode.value.endsWith("img");
     const target=redraw?"img2img":"ref2video";
     const refs=f?pictures(f,board.items):editorRefs();
+    const single=redraw&&!multiImage();
+    if(redraw&&!single&&f&&!f.inputs.includes(o.id)&&refs.length>=chosenImageModel().references)
+      return notify("Qwen 最多支持 10 张参考图，请先断开一张图片");
     if(!redraw&&f&&!f.inputs.includes(o.id)&&refs.length>=limits.ref2video)
       return notify("H3 最多支持 9 张参考图，请先断开一张图片");
     const {start,end}=range,previous=prompt.value,scroll=prompt.scrollTop;
     const changedMode=mode.value!==target;
     let caret,name;
-    if(redraw){
+    if(single){
       const edit=redrawMention(previous,refs,bindings,o,range);
       name=edit.label;caret=edit.caret;
       bindings=[{id:o.id,label:name}];
@@ -690,7 +731,7 @@ export async function createStudio(app,api) {
     const d={...draft(),mode:target};
     if(!f){
       const source=current();
-      const images=!redraw&&!changedMode&&isImage(source)&&source.id!==o.id?[source,o]:[o];
+      const images=!single&&!changedMode&&isImage(source)&&source.id!==o.id?[source,o]:[o];
       f=newFlow(target);f.draft=d;f.inputs=images.map(item=>item.id);
       const r=bounds(images);f.x=r.x+r.w+230;f.y=r.y+r.h/2-f.h/2;
       while(board.items.some(a=>cardOnly(a)&&overlaps(f,a,34)))f.y+=f.h+74;
@@ -700,17 +741,17 @@ export async function createStudio(app,api) {
     }else{
       remember();f.draft=d;
       // Replace the single base in place, preserving other inputs and their order.
-      if(redraw&&refs.length)f.inputs=f.inputs.map(id=>id===refs[0].id?o.id:id);
+      if(single&&refs.length)f.inputs=f.inputs.map(id=>id===refs[0].id?o.id:id);
       else if(!f.inputs.includes(o.id))f.inputs.push(o.id);
       state.links=true;mode.value=target;settings();sync();
     }
     save();prompt.focus({preventScroll:true});
     prompt.setSelectionRange(caret,caret);
     prompt.scrollTop=scroll;
-    if(redraw&&refs.length&&refs[0].id!==o.id)notify("图生图底图已替换为 @"+name);
+    if(single&&refs.length&&refs[0].id!==o.id)notify("图生图底图已替换为 @"+name);
     else if(changedMode)notify("已切换到"+modes[target]+" · @"+name);
   }
-  const mention=installMentions({root,prompt,choices,mode:()=>mode.value,select:pickReference,thumbnail:o=>makeMedia(o)});
+  const mention=installMentions({root,prompt,choices,multiImage,mode:()=>mode.value,select:pickReference,thumbnail:o=>makeMedia(o)});
   const speaker={id:"speaker",kind:"speaker",name:"本镜头说话人"};
   function voiceRefs(f,refs){
     const auto=castPairs(f,board.items);
@@ -970,14 +1011,18 @@ export async function createStudio(app,api) {
     $("#composer").classList.toggle("nodeEditor",!!f);
     if(f){
       const v=f.draft.mode.endsWith("video");
-      $("#model").textContent=(f.name||modes[f.draft.mode])+" · "+(v?"H3 · "+videoLabel():"Z-Image Turbo");
-      prompt.placeholder=v?"输入 @ 选择人物或场景，再描述动作和镜头…":f.draft.mode==="img2img"?"输入 @ 选择底图，描述重绘后的画面…":"写下本节点的描述，或连接前缀提示词…";
+      $("#model").textContent=(f.name||modes[f.draft.mode])+(v?" · H3 · "+videoLabel():"");
+      prompt.placeholder=v?"输入 @ 选择人物或场景，再描述动作和镜头…":f.draft.mode==="img2img"?multiImage()?"输入 @ 选择参考图，描述要保留和修改的内容…":"输入 @ 选择底图，描述重绘后的画面…":"写下本节点的描述，或连接前缀提示词…";
       referenceHint();
     }else if(mode.value==="img2img")referenceHint();
     const sounds=voiceClips(f).length,refs=f?pictures(f,board.items).length:0;
+    for(const opt of $("#imageModel").options){
+      opt.disabled=!$("#imageModel").hidden&&refs>referenceLimit({imageModel:opt.value});
+      opt.title=opt.disabled?"请先断开多余的参考图":"";
+    }
     for(const opt of mode.options){
       const invalid=sounds>0&&opt.value!=="ref2video"&&(!opt.value.endsWith("video")||sounds>1);
-      opt.disabled=invalid||refs>limits[opt.value];opt.title=invalid?"请先断开录音线":"";
+      opt.disabled=invalid||refs>(opt.value==="img2img"?referenceLimit(f?.draft||{}):limits[opt.value]);opt.title=invalid?"请先断开录音线":"";
     }
   }
   function changeInputs(f,ids){
@@ -1072,7 +1117,7 @@ export async function createStudio(app,api) {
       }
     }
     rail.hidden=!refs.length;
-    paintText(el.querySelector(".flow-copy"),desc||"选中节点，在下方输入提示词",
+    const {issues}=paintText(el.querySelector(".flow-copy"),desc||"选中节点，在下方输入提示词",
       supportsRefs(o.draft.mode)?voiceRefs(o,refs):[],o.draft.mentions,o=>makeMedia(o));
     const empty=refs.filter(x=>!x.path).length;
     el.querySelector(".flow-status").textContent=busy?"已加入队列":empty?("待添加 "+empty+" 张图片"):refs.length?refs.length+" 张图":limits[o.draft.mode]?"从图片右侧 + 拖线到这里":"可连接前缀提示词";
@@ -1090,6 +1135,14 @@ export async function createStudio(app,api) {
       status.textContent=prefixCount+" 条前缀"+(base?" · "+base:"");
       status.title=status.textContent;
     }
+    const problem=o.draft.mode==="ref2video"&&conflictFor(desc,refs);
+    const warning=issues[0]?.message||problem;
+    el.classList.toggle("ref-error",!!warning);
+    const status=el.querySelector(".flow-status");
+    if(warning){
+      status.textContent=(busy?"已入队 · ":"")+(issues.length||1)+" 处引用异常";
+      status.title=issues.map(i=>i.message).join("\n")||warning;
+    }else if(!t&&!prefixCount)status.title="";
     const tune=el.querySelector(".flow-quality");
     tune.hidden=false;
     if(t){
@@ -1099,7 +1152,8 @@ export async function createStudio(app,api) {
     }else{
       const d=o.draft;
       tune.textContent=isSceneViews(d)?"四视图参数":"详细参数";
-      tune.title=(d.imageSteps??8)+" 步 · CFG "+(d.imageCfg??1)+" · "+(d.imageSampler||"res_multistep");
+      const preset=imageDefaultsFor(d.imageModel);
+      tune.title=(d.imageSteps??preset.imageSteps)+" 步 · CFG "+(d.imageCfg??preset.imageCfg)+" · "+(d.imageSampler||preset.imageSampler);
       tune.setAttribute("aria-label",tune.textContent+" · "+tune.title);
     }
     el.querySelector(".flow-run").disabled=busy;
@@ -1137,7 +1191,7 @@ export async function createStudio(app,api) {
     for(const button of menu.querySelectorAll("[data-kind]")){
       if(button.dataset.kind==="join"){button.hidden=!!from.length&&!from.some(videoSource);continue}
       if(from.length&&from.every(videoSource)){button.hidden=true;continue}
-      const max=limits[button.dataset.kind];
+      const max=button.dataset.kind==="img2img"?(chosenImageModel().references??1):limits[button.dataset.kind];
       button.hidden=refs>max||voices>(button.dataset.kind==="ref2video"?3:button.dataset.kind.endsWith("video")?1:0);
     }
     menu.querySelector("strong").textContent=from.length?"已选 "+from.length+" 个输入":"添加节点";
@@ -1148,6 +1202,7 @@ export async function createStudio(app,api) {
   }
   function newNode(kind,sources,at){
     const f=newFlow(kind);
+    if(kind.endsWith("img"))f.draft.imageModel=chosenImageModel().id;
     for(const a of sources.filter(a=>!isVoice(a)))connect(f,a,board.items);
     for(const a of sources.filter(isVoice))connect(f,a,board.items);
     if(sources.length&&!at){
@@ -1842,13 +1897,12 @@ export async function createStudio(app,api) {
     if(f&&b.items.some(a=>a.kind==="job"&&a.parent===f.id&&!a.error))return notify("这个镜头正在生成，其他镜头仍可提交");
     if(!d.seed)d.seed=String(crypto.getRandomValues(new Uint32Array(1))[0]);
     const prepared=prepareJob(d,source),{width,height}=prepared;
-    // Keep the editable @ alias in history. Z-Image receives the ordinary
-    // name in its text encoder and the actual base pixels via LoadImage.
+    // Keep @ aliases in history. Only the submitted prompt gets model-specific references.
     let submission=prepared;
     if(d.mode==="img2img"){
       const refs=editorRefs();
-      const params={...prepared.params,prompt:redrawPrompt(d.prompt,refs,d.mentions)};
-      if(d.promptPrefix)params.promptPrefix=redrawPrompt(d.promptPrefix,refs,d.mentions);
+      const params={...prepared.params,prompt:redrawPrompt(d.prompt,refs,d.mentions,d.imageModel)};
+      if(d.promptPrefix)params.promptPrefix=redrawPrompt(d.promptPrefix,refs,d.mentions,d.imageModel);
       submission={...prepared,params};
     }
     const graph=taskGraph(submission);

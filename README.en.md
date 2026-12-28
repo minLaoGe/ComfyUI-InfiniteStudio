@@ -72,15 +72,15 @@ For a Git install, run `git status --short` inside the plugin folder. If the wor
 
 ## Requirements by feature
 
-Install only what your workflow needs. The built-in generation graphs target **Z-Image Turbo and MiniMax H3**. Model weights and third-party nodes are distributed separately.
+Install only what your workflow needs. The built-in image graphs support **Z-Image Turbo, Qwen-Image 2.1 and Anima Aesthetic 1.1**. Video graphs use **MiniMax H3**. Model weights and third-party nodes are distributed separately.
 
 | Feature | Requirements |
 | --- | --- |
 | Boards, cards, connections, shared prompts and @ mentions | A recent ComfyUI with `comfy_api.latest`, video support and the user data API. A current Chrome or Edge browser is recommended. |
 | Asset library | ComfyUI Assets API. Check whether your version needs `--enable-assets`. You can also drop local files onto the board. |
-| Text-to-image and image-to-image | Z-Image Turbo, its matching Qwen encoder, AE and `lumina2` support. |
-| Four-view character sheets | The image setup plus `ColorToMask` and `GrowMaskWithBlur` from [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes). |
-| Four-view scene grid | One source image, the image-to-image setup, `ImageStitch` and `ConditioningAverage`. Optional side crops and blur use `ImageCrop` and `ImageBlur`. |
+| Text-to-image and image-to-image | Choose one set of files below. ComfyUI needs `lumina2` support for Z-Image, `TextEncodeQwenImage21` and `QwenImage21Cache` for Qwen, or native Anima support for Anima. |
+| Four-view character sheets | The image setup plus `ColorToMask` and `GrowMaskWithBlur` from [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes). Qwen also needs `SplitImageWithAlpha`. |
+| Four-view scene grid | One source image, the image-to-image setup and `ImageStitch`. Z-Image and Anima also need `ConditioningAverage`. Optional side crops and blur use `ImageCrop` and `ImageBlur`. |
 | Text, keyframe or multi-reference video with H3 audio | MiniMax H3 support, compatible model and encoder, video and audio VAEs, plus KJNodes for frame selection and sharpening. |
 | Fused INT8 video | `H3SLAAttention`, `MiniMaxChunkFeedForward` and a compatible compute backend. The Ref2VA BF16 presets skip SLA. |
 | 30, 48 or 60 fps output | H3 generates at 24 fps. Higher rates use `FrameInterpolationModelLoader`, `FrameInterpolate` and `rife_v4.26.safetensors` as needed, followed by frame selection. |
@@ -89,6 +89,18 @@ Install only what your workflow needs. The built-in generation graphs target **Z
 The character sheet layout combines a face close-up with front, side and back views at 3840 × 1600. The 8K option scales that layout by 2×. Side and back views are sampled independently, so clothing details may vary. A 16:9 sheet with separate prop studies needs a custom layout.
 
 The voice library accepts your own recordings. The optional Qwen speech backend is distributed separately. Its controls appear when the corresponding node is available. H3 can generate its own audio without Qwen speech. Use only media, likenesses and voices you have permission to use.
+
+### Image model files
+
+Place the files in the indicated folders under `ComfyUI/models/`. In text-to-image or image-to-image mode, [choose a preset](docs/USER-GUIDE.en.md#make-images-and-character-sheets) from the dropdown above the prompt. The standard Qwen preset works without a prompt enhancement model.
+
+| Image preset | `diffusion_models/` | `text_encoders/` | `vae/` |
+| --- | --- | --- | --- |
+| Z-Image Turbo · INT8 | `z_image_turbo_int8_convrot.safetensors` | `qwen_3_4b_fp8_mixed.safetensors` | `ae.safetensors` |
+| Z-Image Turbo · BF16 | `z_image_turbo_bf16.safetensors` | `qwen_3_4b.safetensors` | `ae.safetensors` |
+| Qwen-Image 2.1 · INT8 | `qwen_image_2.1_int8_convrot.safetensors` | `qwen3vl_8b_int8_convrot.safetensors` | `qwen_image_2.1_vae_bf16.safetensors` |
+| Qwen-Image 2.1 · BF16 | `qwen_image_2.1_bf16.safetensors` | `qwen3vl_8b_bf16.safetensors` | `qwen_image_2.1_vae_bf16.safetensors` |
+| Anima Aesthetic 1.1 | `anima-aesthetic-v1.1.safetensors` | `qwen_3_06b_base.safetensors` | `qwen_image_vae.safetensors` |
 
 ## Check your setup without rendering
 
@@ -104,8 +116,8 @@ The checker reads `/api/extensions` and `/api/object_info` on a loopback address
 
 | Check prefix | What it checks | Available suffixes |
 | --- | --- | --- |
-| `image-`, `redraw-`, `sheet-` | Text-to-image, image-to-image, four views | `int8`, `bf16` |
-| `scene-`, `scene-crop-` | Scene grid, scene grid with side crops and blur | `int8`, `bf16` |
+| `image-`, `redraw-`, `sheet-`, `scene-` | Text-to-image, image-to-image, character sheets, scene grids | `int8`, `bf16`, `qwen21`, `qwen21-bf16`, `anima11` |
+| `scene-crop-` | Scene grid with side crops and blur | `int8`, `bf16`, `anima11` |
 | `video-`, `frames-` | Text-to-video, start and end frames | `int8`, `pruned_bf16`, `bf16` |
 | `ref60-`, `long-` | Multi-reference video at 60 fps, segment continuation | `int8`, `pruned_bf16`, `bf16` |
 | `join` | Joining clips | No suffix |

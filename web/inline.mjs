@@ -1,37 +1,48 @@
-import {mentionRanges} from "./mentions.mjs?v=studio5";
+import {mentionRanges,referenceIssues} from "./mentions.mjs?v=refErrors1";
 
 // Keep the stored value and clipboard plain. DOM chip text is exactly its
 // original @alias, so offsets in the prompt and in the rendered text agree.
 export function paintText(el,text,refs,bindings,thumbnail){
-  const parts=mentionRanges(text,refs,bindings).filter(p=>p.name);
+  const ranges=mentionRanges(text,refs,bindings);
+  const issues=referenceIssues(text,refs,bindings,ranges);
+  const invalid=new Map(issues.map(t=>[t.start,t]));
+  const parts=ranges.filter(p=>p.name);
   const children=[...el.children];
-  const key=p=>JSON.stringify([p.id,p.ref?.type,p.ref?.path,p.ref?.name,p.index,!!p.ref?.voice]);
-  if(el.textContent===text&&children.length===parts.length&&parts.every((p,i)=>{
+  const key=p=>JSON.stringify([p.id,p.ref?.type,p.ref?.path,p.ref?.name,p.index,!!p.ref?.voice,invalid.get(p.start)?.message]);
+  const end=p=>invalid.get(p.start)?.end??p.end;
+  if(el.textContent===text&&children.length===ranges.length&&ranges.every((p,i)=>{
     const node=children[i];
-    if(node.dataset.key!==key(p)||node.textContent!==text.slice(p.start,p.end))return false;
+    if(node.dataset.key!==key(p)||node.textContent!==text.slice(p.start,end(p)))return false;
     node.dataset.start=p.start;return true;
-  }))return {parts,changed:false};
+  }))return {parts,issues,changed:false};
   let pos=0;
   const frag=document.createDocumentFragment();
-  for(const p of parts){
+  for(const p of ranges){
     if(pos<p.start)frag.append(text.slice(pos,p.start));
     const tag=document.createElement("span");
-    tag.contentEditable="false";tag.setAttribute("contenteditable","false");
-    tag.className="prompt-ref";tag.dataset.key=key(p);tag.dataset.start=p.start;
+    tag.dataset.key=key(p);tag.dataset.start=p.start;
+    if(!p.name){
+      // A half-typed alias must remain editable, including during IME composition.
+      tag.className="ref-unknown";tag.title=invalid.get(p.start).message;
+      tag.textContent=text.slice(p.start,end(p));
+      frag.append(tag);pos=end(p);continue;
+    }
+    tag.contentEditable="false";
+    tag.className="prompt-ref";
     if(p.ref?.path){
       const pic=thumbnail(p.ref);pic.alt="";pic.draggable=false;
       tag.append(pic);tag.dataset.ref=p.id;
       tag.title="图 "+(p.index+1)+" · "+(p.ref.name||p.name)+(p.ref.voice?" · 本镜头已连接录音":"");
       if(p.ref.voice)tag.classList.add("voiced");
     }else{
-      tag.classList.add("unbound");tag.title="图片已断开或重名，点击重新选择";
+      tag.classList.add("unbound");tag.title=invalid.get(p.start).message+"，点击重新选择";
     }
     const name=document.createElement("span");name.textContent=text.slice(p.start,p.end);
     tag.append(name);frag.append(tag);pos=p.end;
   }
   if(pos<text.length)frag.append(text.slice(pos));
   el.replaceChildren(frag);
-  return {parts,changed:true};
+  return {parts,issues,changed:true};
 }
 
 export function installEditor(el,context,thumbnail){
@@ -57,6 +68,7 @@ export function installEditor(el,context,thumbnail){
       const size=node.textContent.length;
       if(n<=size){
         if(node.nodeType===3)return [node,n];
+        if(node.classList?.contains("ref-unknown"))return [node.firstChild,n];
         return [el,n===0?i:i+1];
       }
       n-=size;
@@ -83,6 +95,7 @@ export function installEditor(el,context,thumbnail){
     const painted=paintText(el,text,refs,bindings,thumbnail);
     parts=painted.parts;
     if(painted.changed)move(a,b);
+    return painted.issues;
   }
   function snap(){return {text,caret:read().slice()}}
   function checkpoint(s){

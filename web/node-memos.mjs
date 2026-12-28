@@ -73,7 +73,11 @@ const css=`
     resize:vertical;min-height:68px;max-height:350px;user-select:text;cursor:text;scrollbar-width:thin;overscroll-behavior:contain}
   .memoList textarea:focus{border-color:#d2ab64}
   .memoList textarea::placeholder{color:#b0a58f}
-  .memoList label>small{display:block;padding:1px 3px 5px;color:#d4bf9d}
+  .memoRowHead{display:flex;align-items:center;gap:6px;margin-bottom:4px;padding-left:3px}
+  .memoRowHead label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#d4bf9d}
+  .nodeMemoPanel .copyText{width:auto;min-width:66px;height:25px;padding:0 6px;gap:4px;color:#ffda93;background:#ffda9312}
+  .nodeMemoPanel .copyText:hover{color:white;background:#ffda9326}
+  .nodeMemoPanel .copyText svg{width:14px;height:14px}
   .memoFoot{font-size:11px;line-height:17px;color:#c8b998;padding:0 12px 8px}
 `;
 function node(name,cls,parent){
@@ -83,13 +87,13 @@ function button(cls,title,svg,parent){
   const el=node("button",cls,parent);el.type="button";el.title=title;
   el.setAttribute("aria-label",title);el.innerHTML=svg;return el;
 }
-export function installMemos({root,main,world,icon,action,board,remember,save,notify}){
+export function installMemos({root,main,world,icon,action,board,remember,save,notify,copyButton}){
   node("style","memoStyle",root).textContent=css;
   const layer=node("div","memoLayer",world),open=new Map(),buttons=new Map();
   const ns="http://www.w3.org/2000/svg",lines=document.createElementNS(ns,"svg");
   lines.setAttribute("aria-hidden","true");layer.append(lines);
   const loose=root.querySelector('#tools [data-do="note"]');
-  let groups=new Map(),byId=new Map(),frame=0,front=2;
+  let groups=new Map(),byId=new Map(),frame=0,front=2,fieldId=0;
   const getNotes=id=>groups.get(id)||[];
   function badge(id){
     const b=id===shelf?loose:buttons.get(id);
@@ -154,9 +158,12 @@ export function installMemos({root,main,world,icon,action,board,remember,save,no
     }
   }
   function addField(e,n){
-    const label=node("label","memoRow",e.list);
-    const fieldLabel=node("small","",label);
-    const field=node("textarea","memoText",label);
+    const row=node("div","memoRow",e.list);
+    const head=node("div","memoRowHead",row);
+    const hint=node("label","",head);
+    const field=node("textarea","memoText",row);
+    hint.htmlFor=field.id="memoText-"+(++fieldId);
+    head.append(copyButton(()=>field.value,"复制这条备注","复制"));
     field.spellcheck=false;field.value=n?.text||"";
     field.dataset.noteId=n?.id||"";
     field.placeholder="写下中文说明或修改意见…";
@@ -205,10 +212,19 @@ export function installMemos({root,main,world,icon,action,board,remember,save,no
   }
   function resize(e){
     const all=[...e.list.querySelectorAll("textarea")];
+    const multi=all.length>1;
+    if(e.multi!==multi){
+      e.multi=multi;
+      e.copy?.remove();
+      e.copy=copyButton(()=>[...e.list.querySelectorAll("textarea")].map(f=>f.value)
+        .filter(text=>text.trim()).join("\n\n"),multi?"复制全部备注":"复制备注",multi?"复制全部":"复制");
+      e.heading.after(e.copy);
+    }
     for(const [i,f] of all.entries()){
-      const hint=f.previousElementSibling,record=byId.get(f.dataset.noteId);
-      hint.hidden=all.length===1;
+      const head=f.previousElementSibling,hint=head.firstElementChild,record=byId.get(f.dataset.noteId);
+      head.hidden=!multi;
       hint.textContent=(record?.memoSummary?"中文说明":record?.name||"备注 "+(i+1))+(record?.memoFor?.length>1?" · 多节点共用":"");
+      head.lastElementChild.setAttribute("aria-label","复制这条备注 · "+hint.textContent);
       f.setAttribute("aria-label",hint.textContent);
     }
     e.h=all.length>1?356:Math.min(356,Math.max(206,(parseFloat(all[0]?.style.height)||92)+96));
@@ -249,7 +265,7 @@ export function installMemos({root,main,world,icon,action,board,remember,save,no
       schedule();
     };
     header.onlostpointercapture=()=>{drag=null};
-    header.ondblclick=()=>{e.offset=null;schedule()};
+    header.ondblclick=ev=>{if(!ev.target.closest("button")){e.offset=null;schedule()}};
     populate(e);badge(id);layout();
     if(!getNotes(id).length)list.querySelector("textarea")?.focus({preventScroll:true});
   }
